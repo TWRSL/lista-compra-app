@@ -1,51 +1,48 @@
-# Especificación Funcional — Lista de la Compra
+# Especificación funcional — Lista de la Compra Familiar
 
-## Pantallas principales
+*Actualizado: 30/11/2026. Describe la app tal como funciona hoy (código del 27/09/2026) y los datos tras la limpieza del 29/11/2026.*
 
-1. **Login** — email + contraseña
+## Pantallas
 
-2. **Lista principal** — tabs: Todos / Mercadona / Ahorramás / ALDI
+1. **Login:** email y contraseña. No hay registro: las cuentas las crea el administrador en Supabase.
+2. **Lista activa:** pestañas **Todos · Mercadona · Ahorramás · ALDI**, cada una con su contador. Dentro, los productos pendientes agrupados por estado.
+3. **Catálogo (botón +):** hoja inferior con buscador y filtro por tienda. Muestra los productos que no están en la lista.
+4. **Asignar todos (botón 🏪):** elige una tienda y asigna a ella todos los productos en «Falta».
 
-3. **Producto en lista** — nombre, supermercado asignado, estado
+## Ciclo de vida de un producto
 
-4. **Añadir producto** — formulario mínimo
+Todos los productos viven en una sola tabla (`productos`). La lista activa y el catálogo son vistas de esa tabla según el `estado`.
 
-## Estados de un producto
+| Estado | Dónde se ve | Cómo se llega |
+|---|---|---|
+| **Hay** | Catálogo | Estado normal. Al marcar ✓ (comprado), el producto vuelve aquí y se guarda la fecha en `comprado_en` |
+| **Falta** | Lista activa | Al tocarlo en el catálogo |
+| **Asignado** | Lista activa | Al tocar la tarjeta (alterna Falta ↔ Asignado) o con 🏪 |
 
-| Estado | Descripción |
-| - | - |
-| FALTA | Producto identificado como necesario |
-| ASIGNADO | Asignado a un supermercado concreto |
-| COMPRADO | Ya se ha comprado (desaparece de la lista activa) |
+Tocar el nombre de la tienda en una tarjeta la cambia en ciclo: Mercadona → Ahorramás → ALDI.
 
+## Datos (tabla `productos` en Supabase)
 
-## Usuarios
+| Columna | Uso |
+|---|---|
+| `nombre` | Nombre del producto. **Único** (sin distinguir mayúsculas): la base de datos rechaza duplicados |
+| `categoria` | Fruta, Verdura, Carnicería, Embutidos, Pollería, Pescado, Lácteos y huevos, Panadería, Despensa, Bebidas, Snacks y dulces, Limpieza, Higiene, Congelados, Otros |
+| `supermercado` | Tienda habitual o la elegida esta semana. Vacío = sin asignar |
+| `estado` | Hay / Falta / Asignado (por defecto: Hay) |
+| `cantidad`, `notas` | Texto libre (p. ej. marca o formato) |
+| `comprado_en` | Fecha de la última compra |
 
-- Registro con email y contraseña (Firebase Auth)
+Reglas del catálogo (29/11/2026): un producto = una fila aunque se compre en varias tiendas; la marca va en `notas`, no como producto aparte.
 
-- Un administrador (gestiona usuarios)
+## Usuarios y sincronización
 
-- Varios miembros de familia (editan la lista)
+- Supabase Auth con email y contraseña; registro público desactivado.
+- Seguridad RLS: solo usuarios con sesión iniciada pueden leer y modificar `productos`.
+- Supabase Realtime: los cambios aparecen en los demás dispositivos en segundos, sin recargar.
 
-## Sincronización
+## Limitaciones conocidas (próximas mejoras)
 
-- Firebase Realtime Database → cambios visibles en segundos
-
-- Sin necesidad de recargar la página
-
-## Productos recurrentes (ejemplos reales de tickets)
-
-| Producto | Supermercado habitual |
-| - | - |
-| Leche Entera P6 | Mercadona |
-| Queso Gouda Lonchas | Mercadona / ALDI |
-| Aceite Virgen 3L | Mercadona |
-| Huevos Grandes L (12u) | Mercadona / Ahorramás |
-| Salmón Ahumado | Mercadona |
-| Pechuga de Pollo | Ahorramás |
-| Carne Picada Mixta | Ahorramás |
-| Jamón Cocido Lonchas | ALDI |
-| Bacon en Lonchas | ALDI |
-| Lentils (snacks) | Mercadona |
-
-
+- Las tiendas secundarias (DIA, Alcampo, Supercor, Hipercor, Carrefour) aún no se pueden elegir: llegará «Otra tienda».
+- El buscador del catálogo carga como máximo 300 productos.
+- No se pueden crear productos nuevos ni editar cantidad o notas desde la app.
+- No hay «Deshacer» al marcar comprado ni historial de compras (solo la última fecha).
