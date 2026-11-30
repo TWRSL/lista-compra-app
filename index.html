@@ -397,6 +397,13 @@
       transition: opacity .2s, transform .2s;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.show.has-action { pointer-events: auto; }
+    .toast-btn {
+      margin-left: 14px; padding: 6px 4px;
+      background: none; border: none;
+      color: #4ADE80; font-size: 13px; font-weight: 700; font-family: inherit;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
   </style>
 </head>
 <body>
@@ -717,21 +724,57 @@ async function setEstado(id, estado) {
   if (idx !== -1) { activeList[idx].estado = estado; refreshCounts(); renderActive(); }
 }
 
+// MARCAR COMPRADO (✓) con «Deshacer»
+// Se guarda al momento (la familia lo ve en tiempo real) y durante 5 s el aviso
+// ofrece «Deshacer», que devuelve el producto a como estaba (estado y fecha de compra).
 async function buyProduct(id, prod) {
+  const antes = { estado: prod.estado, comprado_en: prod.comprado_en ?? null };
+  let deshecho = false;
+
   const card = qs(`.product-card[data-id="${id}"]`, appContent);
   if (card) card.classList.add('removing');
-  toast(`✓ ${prod.nombre} comprado`);
-  setTimeout(async () => {
-    const { error } = await db
-      .from('productos')
-      .update({ estado: 'Hay', comprado_en: new Date().toISOString() })
-      .eq('id', id);
-    if (error) { toast('Error al guardar ❌'); renderActive(); return; }
+  setTimeout(() => {
+    if (deshecho) return;
     const idx = activeList.findIndex(p => p.id === id);
     if (idx !== -1) activeList.splice(idx, 1);
-    refreshCounts();
-    renderActive();
+    refreshCounts(); renderActive();
   }, 290);
+
+  const guardando = (async () => db
+    .from('productos')
+    .update({ estado: 'Hay', comprado_en: new Date().toISOString() })
+    .eq('id', id))();
+
+  toast(`✓ ${prod.nombre} comprado`, {
+    label: 'Deshacer',
+    onClick: () => { deshecho = true; undoBuy(prod, antes, guardando); },
+  });
+
+  const { error } = await guardando;
+  if (error) {
+    deshecho = true;
+    if (!activeList.some(p => p.id === id)) activeList.push(prod);
+    refreshCounts(); renderActive();
+    toast('Error al guardar ❌');
+  }
+}
+
+async function undoBuy(prod, antes, guardando) {
+  const { error: errorCompra } = await guardando;
+  if (errorCompra) return;                       // la compra no llegó a guardarse: nada que deshacer
+  const restaurado = { ...prod, ...antes };
+  const idx = activeList.findIndex(p => p.id === prod.id);
+  if (idx === -1) activeList.push(restaurado); else activeList[idx] = restaurado;
+  refreshCounts(); renderActive();
+  const { error } = await db.from('productos').update(antes).eq('id', prod.id);
+  if (error) {
+    const i = activeList.findIndex(p => p.id === prod.id);
+    if (i !== -1) activeList.splice(i, 1);
+    refreshCounts(); renderActive();
+    toast('No se pudo deshacer ❌');
+    return;
+  }
+  toast(`↩ ${prod.nombre} vuelve a la lista`);
 }
 
 // REALTIME
@@ -809,7 +852,7 @@ searchEl.addEventListener('input', e => {
 async function loadCatalog() {
   sheetList.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
   const activeIds = activeList.map(p => p.id);
-  let q = db.from('productos').select('id, nombre, categoria, supermercado, cantidad')
+  let q = db.from('productos').select('id, nombre, categoria, supermercado, cantidad, notas, comprado_en')
     .eq('estado', 'Hay').order('nombre');   // sin límite: se carga todo el catálogo (228 hoy)
   if (activeIds.length > 0) q = q.not('id', 'in', `(${activeIds.join(',')})`);
   const { data, error } = await q;
@@ -963,11 +1006,24 @@ pickerOverlay.addEventListener('click', closeStorePicker);
 
 // TOAST
 let toastTimer;
-function toast(msg) {
+// action (opcional): { label, onClick } → muestra un botón en el aviso y lo deja 5 s
+function toast(msg, action) {
   clearTimeout(toastTimer);
   toastEl.textContent = msg;
+  toastEl.classList.toggle('has-action', !!action);
+  if (action) {
+    const btn = document.createElement('button');
+    btn.className = 'toast-btn';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => {
+      clearTimeout(toastTimer);
+      toastEl.classList.remove('show', 'has-action');
+      action.onClick();
+    }, { once: true });
+    toastEl.appendChild(btn);
+  }
   toastEl.classList.add('show');
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show', 'has-action'), action ? 5000 : 2600);
 }
 </script>
 </body>
