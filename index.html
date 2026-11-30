@@ -23,9 +23,6 @@
       --text-1: #1E293B;
       --text-2: #64748B;
       --border: #E2E8F0;
-      --mercadona: #16A34A;
-      --ahoramas:  #DC2626;
-      --aldi:      #1D4ED8;
       --todos:     #7C3AED;
       --falta:    #EF4444;
       --asignado: #F59E0B;
@@ -147,10 +144,7 @@
       background: transparent; transition: background .15s;
     }
     .tab.active { color: #E2E8F0; }
-    .tab[data-t="todos"].active::after    { background: var(--todos); }
-    .tab[data-t="Mercadona"].active::after { background: var(--mercadona); }
-    .tab[data-t="Ahorramás"].active::after { background: var(--ahoramas); }
-    .tab[data-t="ALDI"].active::after     { background: var(--aldi); }
+    .tab.active::after { background: var(--tc, var(--todos)); }
     .tab-badge {
       font-size: 9px; font-weight: 700;
       padding: 1px 5px; border-radius: 10px;
@@ -178,9 +172,7 @@
     .product-card.removing {
       opacity: 0; transform: translateX(70px); pointer-events: none;
     }
-    .product-card[data-super="Mercadona"] { border-left: 3px solid var(--mercadona); }
-    .product-card[data-super="Ahorramás"]  { border-left: 3px solid var(--ahoramas); }
-    .product-card[data-super="ALDI"]      { border-left: 3px solid var(--aldi); }
+    .product-card.has-super { border-left: 3px solid var(--sc); }
 
     .card-body {
       flex: 1; padding: 12px 10px; cursor: pointer; min-width: 0;
@@ -199,10 +191,8 @@
     .super-dot {
       display: inline-block; width: 6px; height: 6px;
       border-radius: 50%; flex-shrink: 0;
+      background: var(--sc, transparent);
     }
-    [data-super="Mercadona"] .super-dot { background: var(--mercadona); }
-    [data-super="Ahorramás"]  .super-dot { background: var(--ahoramas); }
-    [data-super="ALDI"]      .super-dot { background: var(--aldi); }
     .qty-chip {
       background: #F1F5F9; border-radius: 5px;
       padding: 1px 5px; font-size: 10px; font-weight: 600; color: var(--text-2);
@@ -330,11 +320,8 @@
       width: 34px; height: 34px; border-radius: 9px;
       display: flex; align-items: center; justify-content: center;
       font-size: 15px; flex-shrink: 0;
+      background: var(--bgc, #F1F5F9);
     }
-    .icon-mercadona { background: #DCFCE7; }
-    .icon-ahoramas  { background: #FEE2E2; }
-    .icon-aldi      { background: #DBEAFE; }
-    .icon-other     { background: #F1F5F9; }
     .sheet-item-info { flex: 1; min-width: 0; }
     .sheet-item-name {
       font-size: 13px; font-weight: 600; color: var(--text-1);
@@ -394,20 +381,9 @@
   <nav class="tabs-bar">
     <button class="tab active" data-t="todos">
       <span class="tab-emoji">🧺</span><span>Todos</span>
-      <span class="tab-badge" id="cnt-todos">0</span>
+      <span class="tab-badge">0</span>
     </button>
-    <button class="tab" data-t="Mercadona">
-      <span class="tab-emoji">🟢</span><span>Mercadona</span>
-      <span class="tab-badge" id="cnt-merca">0</span>
-    </button>
-    <button class="tab" data-t="Ahorramás">
-      <span class="tab-emoji">🔴</span><span>Ahorramás</span>
-      <span class="tab-badge" id="cnt-ahorra">0</span>
-    </button>
-    <button class="tab" data-t="ALDI">
-      <span class="tab-emoji">🔵</span><span>ALDI</span>
-      <span class="tab-badge" id="cnt-aldi">0</span>
-    </button>
+    <!-- Las pestañas de cada tienda se crean desde SUPERS (en el JS) -->
   </nav>
   <main class="app-content" id="app-content">
     <div class="loading"><div class="spinner"></div>Cargando…</div>
@@ -427,9 +403,7 @@
   </div>
   <div class="sheet-chips">
     <button class="chip active" data-f="todos">Todos</button>
-    <button class="chip" data-f="Mercadona">Mercadona</button>
-    <button class="chip" data-f="Ahorramás">Ahorramás</button>
-    <button class="chip" data-f="ALDI">ALDI</button>
+    <!-- Los chips de cada tienda se crean desde SUPERS (en el JS) -->
   </div>
   <div class="sheet-list" id="sheet-list"></div>
 </div>
@@ -470,6 +444,30 @@ const toastEl     = $('toast');
 // para que un nombre o una nota con < > & " ' se vea tal cual y no rompa la página.
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// TIENDAS · lista única. Para añadir o cambiar una tienda, se toca solo aquí.
+// nombre: tal como se guarda en Supabase · color: borde y punto · fondo: icono del buscador
+const SUPERS = [
+  { nombre: 'Mercadona', emoji: '🟢', color: '#16A34A', fondo: '#DCFCE7' },
+  { nombre: 'Ahorramás', emoji: '🔴', color: '#DC2626', fondo: '#FEE2E2' },
+  { nombre: 'ALDI',      emoji: '🔵', color: '#1D4ED8', fondo: '#DBEAFE' },
+];
+const superInfo = nombre => SUPERS.find(s => s.nombre === nombre);
+
+// Crea una pestaña y un chip del buscador por cada tienda de SUPERS
+(function buildStoreUI() {
+  const tabsBar = qs('.tabs-bar');
+  const chips   = qs('.sheet-chips');
+  SUPERS.forEach(s => {
+    tabsBar.insertAdjacentHTML('beforeend',
+      `<button class="tab" data-t="${s.nombre}" style="--tc:${s.color}">
+         <span class="tab-emoji">${s.emoji}</span><span>${s.nombre}</span>
+         <span class="tab-badge">0</span>
+       </button>`);
+    chips.insertAdjacentHTML('beforeend',
+      `<button class="chip" data-f="${s.nombre}">${s.nombre}</button>`);
+  });
+})();
 
 // BOOTSTRAP
 // Supabase avisa de cada cambio de sesión (arranque, entrar, renovar el token, salir).
@@ -556,10 +554,12 @@ async function loadActive({ silent = false } = {}) {
 }
 
 function refreshCounts() {
-  $('cnt-todos').textContent  = activeList.length;
-  $('cnt-merca').textContent  = activeList.filter(p => p.supermercado === 'Mercadona').length;
-  $('cnt-ahorra').textContent = activeList.filter(p => p.supermercado === 'Ahorramás').length;
-  $('cnt-aldi').textContent   = activeList.filter(p => p.supermercado === 'ALDI').length;
+  qa('.tab').forEach(tab => {
+    const t = tab.dataset.t;
+    qs('.tab-badge', tab).textContent = t === 'todos'
+      ? activeList.length
+      : activeList.filter(p => p.supermercado === t).length;
+  });
 }
 
 function renderActive() {
@@ -589,8 +589,10 @@ function cardHTML(p) {
   const stateLabel = p.estado === 'Falta' ? '⚠️ Falta' : '🟡 Asig.';
   const qty  = (p.cantidad && p.cantidad != 1) ? `<span class="qty-chip">×${escapeHTML(p.cantidad)}</span>` : '';
   const note = p.notas ? `<div class="card-notes">${escapeHTML(p.notas)}</div>` : '';
+  const s    = superInfo(p.supermercado);
   return `
-    <div class="product-card" data-id="${p.id}" data-super="${escapeHTML(p.supermercado)}">
+    <div class="product-card${s ? ' has-super' : ''}" data-id="${p.id}"
+         data-super="${escapeHTML(p.supermercado)}" ${s ? `style="--sc:${s.color}"` : ''}>
       <div class="card-body" data-action="toggle" data-id="${p.id}">
         <div class="card-name">${escapeHTML(p.nombre)}</div>
         <div class="card-meta">
@@ -754,12 +756,11 @@ function renderCatalog() {
       <p>Sin resultados.<br>Prueba otro término.</p></div>`;
     return;
   }
-  const iconMap = { 'Mercadona': ['🟢','icon-mercadona'], 'Ahorramás': ['🔴','icon-ahoramas'], 'ALDI': ['🔵','icon-aldi'] };
   sheetList.innerHTML = list.map(p => {
-    const [icon, iconCls] = iconMap[p.supermercado] || ['🛒','icon-other'];
+    const s   = superInfo(p.supermercado);
     const sub = [p.supermercado, p.categoria].filter(Boolean).join(' · ');
     return `<div class="sheet-item" data-id="${p.id}">
-      <div class="sheet-item-icon ${iconCls}">${icon}</div>
+      <div class="sheet-item-icon" ${s ? `style="--bgc:${s.fondo}"` : ''}>${s ? s.emoji : '🛒'}</div>
       <div class="sheet-item-info">
         <div class="sheet-item-name">${escapeHTML(p.nombre)}</div>
         <div class="sheet-item-sub">${escapeHTML(sub)}</div>
@@ -813,11 +814,7 @@ function showAssignPicker() {
     box-shadow:0 8px 24px rgba(0,0,0,.3);
     z-index:500; overflow:hidden; min-width:160px;`;
 
-  const options = [
-    { value: 'Mercadona', icon: '🟢' },
-    { value: 'Ahorramás', icon: '🔴' },
-    { value: 'ALDI',      icon: '🔵' }
-  ];
+  const options = SUPERS.map(s => ({ value: s.nombre, icon: s.emoji }));
 
   options.forEach(opt => {
     const btn = document.createElement('button');
@@ -870,7 +867,7 @@ async function assignAllFalta(supermercado) {
 }
 // CICLO DE SUPERMERCADO
 async function cycleSupermarket(id) {
-  const cycle = ['Mercadona', 'Ahorramás', 'ALDI'];
+  const cycle = SUPERS.map(s => s.nombre);
   const prod  = activeList.find(p => p.id === id);
   if (!prod) return;
   const currentIdx = cycle.indexOf(prod.supermercado);
