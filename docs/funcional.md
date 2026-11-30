@@ -1,13 +1,14 @@
 # Especificación funcional — Lista de la Compra Familiar
 
-*Actualizado: 30/11/2026. Describe la app tal como funciona hoy (código del 27/09/2026) y los datos tras la limpieza del 29/11/2026.*
+*Actualizado: 01/12/2026. Describe la app tal como funciona hoy (Bloque 3B: «Otra tienda», Deshacer y arreglos) y los datos tras la limpieza del 29/11/2026.*
 
 ## Pantallas
 
 1. **Login:** email y contraseña. No hay registro: las cuentas las crea el administrador en Supabase.
-2. **Lista activa:** pestañas **Todos · Mercadona · Ahorramás · ALDI**, cada una con su contador. Dentro, los productos pendientes agrupados por estado.
-3. **Catálogo (botón +):** hoja inferior con buscador y filtro por tienda. Muestra los productos que no están en la lista.
-4. **Asignar todos (botón 🏪):** elige una tienda y asigna a ella todos los productos en «Falta».
+2. **Lista activa:** pestañas **Todos · Mercadona · Ahorramás · ALDI · Otras**, cada una con su contador. «Otras» agrupa las tiendas secundarias. Los productos sin tienda solo aparecen en «Todos». Dentro, los productos pendientes agrupados por estado.
+3. **Catálogo (botón +):** hoja inferior con buscador y chips **Todos · Mercadona · Ahorramás · ALDI · Otras**. Muestra todos los productos que no están en la lista (sin límite).
+4. **Selector de tienda:** hoja inferior con las 3 tiendas principales en grande y, debajo, «Otra tienda» con las secundarias. Se abre al tocar la tienda de una tarjeta y con el botón 🏪.
+5. **Asignar todos (botón 🏪):** abre el selector y asigna la tienda elegida a todos los productos en «Falta» (incluidos los de otras tiendas).
 
 ## Ciclo de vida de un producto
 
@@ -19,7 +20,20 @@ Todos los productos viven en una sola tabla (`productos`). La lista activa y el 
 | **Falta** | Lista activa | Al tocarlo en el catálogo |
 | **Asignado** | Lista activa | Al tocar la tarjeta (alterna Falta ↔ Asignado) o con 🏪 |
 
-Tocar el nombre de la tienda en una tarjeta la cambia en ciclo: Mercadona → Ahorramás → ALDI.
+- **Tienda:** cada tarjeta muestra un botón con la tienda («Mercadona ▾») o «Elegir tienda ▾» si no tiene. Al tocarlo se abre el selector; se guarda el nombre real de la tienda (p. ej. «DIA»). La pantalla cambia al momento y, si falla la conexión, vuelve a como estaba.
+- **Comprado (✓):** se guarda al momento. Durante 5 s el aviso ofrece **Deshacer**, que devuelve el producto a la lista con su estado y su fecha de compra anteriores.
+- **Volver a la app:** al volver desde segundo plano, la lista se refresca sola y se reconecta el tiempo real.
+
+## Tiendas
+
+Definidas en una sola lista (`SUPERS`, en `index.html`), escritas exactamente así:
+
+| Tipo | Tiendas | Dónde aparecen |
+|---|---|---|
+| Principales | Mercadona, Ahorramás, ALDI | Pestaña y chip propios, botones grandes del selector |
+| Secundarias | DIA, Alcampo, Supercor, Hipercor, Carrefour | Pestaña y chip «Otras», bloque «Otra tienda» del selector |
+
+Para añadir o cambiar una tienda basta con editar `SUPERS`.
 
 ## Datos (tabla `productos` en Supabase)
 
@@ -42,7 +56,7 @@ Reglas del catálogo (29/11/2026): un producto = una fila aunque se compre en va
 
 ## Limitaciones conocidas (próximas mejoras)
 
-- Las tiendas secundarias (DIA, Alcampo, Supercor, Hipercor, Carrefour) aún no se pueden elegir: llegará «Otra tienda».
-- El buscador del catálogo carga como máximo 300 productos.
 - No se pueden crear productos nuevos ni editar cantidad o notas desde la app.
-- No hay «Deshacer» al marcar comprado ni historial de compras (solo la última fecha).
+- No hay historial de compras (solo la última fecha).
+- No se distingue entre productos específicos de una tienda e intercambiables: «Asignar todos» puede mandar a otra tienda un producto que solo se compra en una.
+- Tocar el nombre de una tarjeta cambia Falta ↔ Asignado; es fácil hacerlo sin querer.
