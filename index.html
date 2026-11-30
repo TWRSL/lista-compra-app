@@ -472,11 +472,26 @@ const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // BOOTSTRAP
-(async () => {
-  const { data: { session } } = await db.auth.getSession();
-  session ? enterApp() : enterLogin();
-  db.auth.onAuthStateChange((_e, sess) => sess ? enterApp() : enterLogin());
-})();
+// Supabase avisa de cada cambio de sesión (arranque, entrar, renovar el token, salir).
+// La lista solo se carga la primera vez que hay sesión; las renovaciones del token
+// ya no recargan la pantalla. setTimeout evita bloquear el aviso de Supabase.
+let appStarted = false;
+db.auth.onAuthStateChange((_event, sess) => {
+  setTimeout(() => {
+    if (sess) { if (!appStarted) enterApp(); }
+    else enterLogin();
+  }, 0);
+});
+
+// Al volver a la app desde segundo plano (cambiar de app, bloquear el móvil),
+// se refresca la lista en silencio y se reconecta el tiempo real,
+// por si el móvil cortó la conexión mientras tanto.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && appStarted) {
+    loadActive({ silent: true });
+    setupRealtime();
+  }
+});
 
 // AUTH
 $('btn-login').addEventListener('click', doLogin);
@@ -503,6 +518,7 @@ $('btn-logout').addEventListener('click', async () => {
 });
 
 function enterLogin() {
+  appStarted = false;
   appScreen.classList.add('hidden');
   loginScreen.classList.remove('hidden');
   $('l-email').value = ''; $('l-pass').value = '';
@@ -511,6 +527,7 @@ function enterLogin() {
 }
 
 async function enterApp() {
+  appStarted = true;
   loginScreen.classList.add('hidden');
   appScreen.classList.remove('hidden');
   await loadActive();
@@ -518,14 +535,16 @@ async function enterApp() {
 }
 
 // DATA
-async function loadActive() {
-  appContent.innerHTML = '<div class="loading"><div class="spinner"></div>Cargando lista…</div>';
+// silent = true: refresco al volver a la app, sin ruleta y sin borrar la lista si falla.
+async function loadActive({ silent = false } = {}) {
+  if (!silent) appContent.innerHTML = '<div class="loading"><div class="spinner"></div>Cargando lista…</div>';
   const { data, error } = await db
     .from('productos')
     .select('*')
     .in('estado', ['Falta', 'Asignado'])
     .order('nombre');
   if (error) {
+    if (silent) { toast('Sin conexión: la lista puede no estar al día'); return; }
     appContent.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div>
       <h3>Error de conexión</h3><p>Comprueba tu conexión<br>e intenta de nuevo.</p></div>`;
     return;
@@ -533,6 +552,7 @@ async function loadActive() {
   activeList = data || [];
   refreshCounts();
   renderActive();
+  if (sheet.classList.contains('open')) refreshCatalog();
 }
 
 function refreshCounts() {
