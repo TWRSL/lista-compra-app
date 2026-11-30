@@ -193,6 +193,18 @@
       border-radius: 50%; flex-shrink: 0;
       background: var(--sc, transparent);
     }
+    /* Botón de tienda en la tarjeta: zona táctil grande (antes, texto de 11 px) */
+    .super-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      min-height: 30px; padding: 4px 10px; margin: 2px 0;
+      background: #F8FAFC; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 12px; font-weight: 600; color: var(--text-1);
+      font-family: inherit; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .super-btn:active { background: #E2E8F0; }
+    .super-btn.no-store { color: var(--text-2); border-style: dashed; }
+    .super-btn .caret { font-size: 9px; color: var(--text-2); }
     .qty-chip {
       background: #F1F5F9; border-radius: 5px;
       padding: 1px 5px; font-size: 10px; font-weight: 600; color: var(--text-2);
@@ -337,6 +349,42 @@
     }
     .btn-add:active { opacity: .7; }
 
+    /* SELECTOR DE TIENDA (hoja inferior) */
+    #picker-overlay { z-index: 300; }
+    #picker { z-index: 301; }
+    .picker-sub { font-size: 13px; color: var(--text-2); margin-top: -6px; }
+    .picker-body { padding: 4px 18px 22px; overflow-y: auto; }
+    .pick-main {
+      display: flex; align-items: center; gap: 12px;
+      width: 100%; min-height: 54px; margin-bottom: 8px; padding: 0 16px;
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-left: 5px solid var(--sc); border-radius: 12px;
+      font-size: 16px; font-weight: 600; color: var(--text-1);
+      font-family: inherit; text-align: left; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pick-main .pick-emoji { font-size: 18px; }
+    .pick-main .pick-check { margin-left: auto; color: var(--green-fg); font-weight: 700; }
+    .pick-label {
+      font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+      color: var(--text-2); margin: 14px 2px 8px;
+    }
+    .pick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .pick-small {
+      min-height: 46px; padding: 0 6px;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px;
+      font-size: 14px; font-weight: 600; color: var(--text-1);
+      font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .pick-main:active, .pick-small:active { background: #F1F5F9; }
+    .pick-main.current, .pick-small.current { border-color: var(--green); background: var(--green-bg); }
+    .pick-cancel {
+      width: 100%; min-height: 46px; margin-top: 16px;
+      background: transparent; border: none; border-radius: 10px;
+      font-size: 15px; font-weight: 600; color: var(--text-2);
+      font-family: inherit; cursor: pointer;
+    }
+
     /* TOAST */
     .toast {
       position: fixed; bottom: 88px; left: 50%;
@@ -408,6 +456,17 @@
   <div class="sheet-list" id="sheet-list"></div>
 </div>
 
+<!-- Selector de tienda: lo usan la tarjeta (tocar la tienda) y el botón 🏪 -->
+<div class="overlay" id="picker-overlay"></div>
+<div class="sheet" id="picker">
+  <div class="sheet-handle"></div>
+  <div class="sheet-top">
+    <div class="sheet-title">¿Dónde se compra?</div>
+    <div class="picker-sub" id="picker-sub"></div>
+  </div>
+  <div class="picker-body" id="picker-body"></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -447,25 +506,43 @@ const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g,
 
 // TIENDAS · lista única. Para añadir o cambiar una tienda, se toca solo aquí.
 // nombre: tal como se guarda en Supabase · color: borde y punto · fondo: icono del buscador
+// principal: true = pestaña propia · false = va dentro de «Otras» / «Otra tienda»
+const OTRA = { color: '#64748B', fondo: '#F1F5F9', emoji: '⚪' };
 const SUPERS = [
-  { nombre: 'Mercadona', emoji: '🟢', color: '#16A34A', fondo: '#DCFCE7' },
-  { nombre: 'Ahorramás', emoji: '🔴', color: '#DC2626', fondo: '#FEE2E2' },
-  { nombre: 'ALDI',      emoji: '🔵', color: '#1D4ED8', fondo: '#DBEAFE' },
+  { nombre: 'Mercadona', emoji: '🟢', color: '#16A34A', fondo: '#DCFCE7', principal: true },
+  { nombre: 'Ahorramás', emoji: '🔴', color: '#DC2626', fondo: '#FEE2E2', principal: true },
+  { nombre: 'ALDI',      emoji: '🔵', color: '#1D4ED8', fondo: '#DBEAFE', principal: true },
+  { nombre: 'DIA',       ...OTRA, principal: false },
+  { nombre: 'Alcampo',   ...OTRA, principal: false },
+  { nombre: 'Supercor',  ...OTRA, principal: false },
+  { nombre: 'Hipercor',  ...OTRA, principal: false },
+  { nombre: 'Carrefour', ...OTRA, principal: false },
 ];
 const superInfo = nombre => SUPERS.find(s => s.nombre === nombre);
 
-// Crea una pestaña y un chip del buscador por cada tienda de SUPERS
+// ¿El producto entra en esta pestaña / chip? ('todos', una tienda principal u 'otras')
+function matchesStore(p, filtro) {
+  if (filtro === 'todos') return true;
+  if (filtro === 'otras') return !!p.supermercado && !superInfo(p.supermercado)?.principal;
+  return p.supermercado === filtro;
+}
+
+// Crea las pestañas y los chips: una por tienda principal y una «Otras»
 (function buildStoreUI() {
   const tabsBar = qs('.tabs-bar');
   const chips   = qs('.sheet-chips');
-  SUPERS.forEach(s => {
+  const grupos  = [
+    ...SUPERS.filter(s => s.principal).map(s => ({ key: s.nombre, label: s.nombre, emoji: s.emoji, color: s.color })),
+    { key: 'otras', label: 'Otras', emoji: OTRA.emoji, color: OTRA.color },
+  ];
+  grupos.forEach(g => {
     tabsBar.insertAdjacentHTML('beforeend',
-      `<button class="tab" data-t="${s.nombre}" style="--tc:${s.color}">
-         <span class="tab-emoji">${s.emoji}</span><span>${s.nombre}</span>
+      `<button class="tab" data-t="${g.key}" style="--tc:${g.color}">
+         <span class="tab-emoji">${g.emoji}</span><span>${g.label}</span>
          <span class="tab-badge">0</span>
        </button>`);
     chips.insertAdjacentHTML('beforeend',
-      `<button class="chip" data-f="${s.nombre}">${s.nombre}</button>`);
+      `<button class="chip" data-f="${g.key}">${g.label}</button>`);
   });
 })();
 
@@ -556,19 +633,16 @@ async function loadActive({ silent = false } = {}) {
 function refreshCounts() {
   qa('.tab').forEach(tab => {
     const t = tab.dataset.t;
-    qs('.tab-badge', tab).textContent = t === 'todos'
-      ? activeList.length
-      : activeList.filter(p => p.supermercado === t).length;
+    qs('.tab-badge', tab).textContent = activeList.filter(p => matchesStore(p, t)).length;
   });
 }
 
 function renderActive() {
-  const view = activeTab === 'todos'
-    ? activeList
-    : activeList.filter(p => p.supermercado === activeTab);
+  const view = activeList.filter(p => matchesStore(p, activeTab));
 
   if (view.length === 0) {
-    const label = activeTab === 'todos' ? 'la lista' : activeTab;
+    const label = activeTab === 'todos' ? 'la lista'
+                : activeTab === 'otras' ? 'otras tiendas' : activeTab;
     appContent.innerHTML = `<div class="empty"><div class="empty-icon">✅</div>
       <h3>Todo en orden</h3>
       <p>No hay productos pendientes en ${label}.<br>Pulsa <strong>+</strong> para añadir.</p></div>`;
@@ -596,11 +670,9 @@ function cardHTML(p) {
       <div class="card-body" data-action="toggle" data-id="${p.id}">
         <div class="card-name">${escapeHTML(p.nombre)}</div>
         <div class="card-meta">
-          <span class="super-dot"></span>
-          <span class="super-label" data-action="change-super" data-id="${p.id}"
-                style="text-decoration:underline;text-decoration-style:dotted;cursor:pointer;">
-            ${escapeHTML(p.supermercado || '—')}
-          </span>${p.categoria ? ' · ' + escapeHTML(p.categoria) : ''}
+          <button class="super-btn${p.supermercado ? '' : ' no-store'}" data-action="change-super" data-id="${p.id}">
+            <span class="super-dot"></span>${escapeHTML(p.supermercado || 'Elegir tienda')}<span class="caret">▾</span>
+          </button>${p.categoria ? ' · ' + escapeHTML(p.categoria) : ''}
           ${qty}
         </div>
         ${note}
@@ -614,19 +686,22 @@ function bindCardEvents() {
   qa('[data-action]', appContent).forEach(el => {
     el.addEventListener('click', handleCard);
   });
-  qa('[data-action="change-super"]', appContent).forEach(el => {
-    el.addEventListener('click', e => {
-      e.stopPropagation();
-      cycleSupermarket(Number(el.dataset.id));
-    });
-  });
 }
 
 async function handleCard(e) {
+  e.stopPropagation();   // el botón de tienda está dentro del nombre: que no cambie también el estado
   const action = e.currentTarget.dataset.action;
   const id     = Number(e.currentTarget.dataset.id);
   const prod   = activeList.find(p => p.id === id);
   if (!prod) return;
+  if (action === 'change-super') {
+    openStorePicker({
+      subtitle: prod.nombre,
+      current:  prod.supermercado,
+      onPick:   nombre => setSupermarket(id, nombre),
+    });
+    return;
+  }
   if (action === 'toggle') {
     const next = prod.estado === 'Falta' ? 'Asignado' : 'Falta';
     await setEstado(id, next);
@@ -745,7 +820,7 @@ async function loadCatalog() {
 
 function renderCatalog() {
   let list = catalog;
-  if (sheetFilter !== 'todos') list = list.filter(p => p.supermercado === sheetFilter);
+  if (sheetFilter !== 'todos') list = list.filter(p => matchesStore(p, sheetFilter));
   if (sheetQuery) {
     const q = sheetQuery.toLowerCase();
     list = list.filter(p => p.nombre.toLowerCase().includes(q) || (p.categoria || '').toLowerCase().includes(q));
@@ -802,42 +877,11 @@ $('fab-assign').addEventListener('click', showAssignPicker);
 function showAssignPicker() {
   const faltas = activeList.filter(p => p.estado === 'Falta');
   if (faltas.length === 0) { toast('No hay productos en Falta'); return; }
-
-  const existing = document.querySelector('.assign-picker');
-  if (existing) { existing.remove(); return; }
-
-  const picker = document.createElement('div');
-  picker.className = 'assign-picker';
-  picker.style.cssText = `
-    position:fixed; bottom:90px; right:80px;
-    background:#1E293B; border-radius:14px;
-    box-shadow:0 8px 24px rgba(0,0,0,.3);
-    z-index:500; overflow:hidden; min-width:160px;`;
-
-  const options = SUPERS.map(s => ({ value: s.nombre, icon: s.emoji }));
-
-  options.forEach(opt => {
-    const btn = document.createElement('button');
-    btn.style.cssText = `
-      display:flex; align-items:center; gap:10px;
-      width:100%; padding:14px 16px;
-      background:transparent; border:none;
-      border-bottom:1px solid #334155;
-      color:#F1F5F9; font-size:14px; font-weight:500;
-      font-family:inherit; cursor:pointer; text-align:left;`;
-    btn.innerHTML = `<span>${opt.icon}</span>${opt.value}`;
-    btn.addEventListener('click', () => {
-      picker.remove();
-      assignAllFalta(opt.value);
-    });
-    picker.appendChild(btn);
+  openStorePicker({
+    subtitle: `Asignar ${faltas.length} producto${faltas.length === 1 ? '' : 's'} en Falta`,
+    current:  null,
+    onPick:   assignAllFalta,
   });
-
-  picker.lastChild.style.borderBottom = 'none';
-  document.body.appendChild(picker);
-  setTimeout(() => {
-    document.addEventListener('click', () => picker.remove(), { once: true });
-  }, 50);
 }
 
 async function assignAllFalta(supermercado) {
@@ -865,23 +909,57 @@ async function assignAllFalta(supermercado) {
   renderActive();
   toast(`${faltas.length} productos asignados a ${supermercado}`);
 }
-// CICLO DE SUPERMERCADO
-async function cycleSupermarket(id) {
-  const cycle = SUPERS.map(s => s.nombre);
-  const prod  = activeList.find(p => p.id === id);
-  if (!prod) return;
-  const currentIdx = cycle.indexOf(prod.supermercado);
-  const nextSuper  = cycle[(currentIdx + 1) % cycle.length];
-  const { error } = await db
-    .from('productos')
-    .update({ supermercado: nextSuper })
-    .eq('id', id);
-  if (error) { toast('Error al cambiar ❌'); return; }
-  activeList[activeList.findIndex(p => p.id === id)].supermercado = nextSuper;
-  refreshCounts();
-  renderActive();
-  toast(`Cambiado a ${nextSuper}`);
+// CAMBIAR LA TIENDA DE UN PRODUCTO
+// La pantalla cambia al momento; si Supabase da error, vuelve a como estaba.
+async function setSupermarket(id, nombre) {
+  const prod = activeList.find(p => p.id === id);
+  if (!prod || prod.supermercado === nombre) return;
+  const antes = prod.supermercado;
+  prod.supermercado = nombre;
+  refreshCounts(); renderActive();
+  toast(`${prod.nombre} → ${nombre}`);
+  const { error } = await db.from('productos').update({ supermercado: nombre }).eq('id', id);
+  if (error) {
+    prod.supermercado = antes;
+    refreshCounts(); renderActive();
+    toast('Error al cambiar ❌');
+  }
 }
+
+// SELECTOR DE TIENDA (hoja inferior)
+// 3 principales en grande y «Otra tienda» con las secundarias. Lo usan la tarjeta y el 🏪.
+const picker        = $('picker');
+const pickerOverlay = $('picker-overlay');
+let pickerOnPick    = null;
+
+function openStorePicker({ subtitle, current, onPick }) {
+  pickerOnPick = onPick;
+  $('picker-sub').textContent = subtitle || '';
+  const cur = n => n === current ? ' current' : '';
+  const principales = SUPERS.filter(s => s.principal).map(s =>
+    `<button class="pick-main${cur(s.nombre)}" data-store="${s.nombre}" style="--sc:${s.color}">
+       <span class="pick-emoji">${s.emoji}</span>${s.nombre}
+       ${s.nombre === current ? '<span class="pick-check">✓</span>' : ''}
+     </button>`).join('');
+  const otras = SUPERS.filter(s => !s.principal).map(s =>
+    `<button class="pick-small${cur(s.nombre)}" data-store="${s.nombre}">${s.nombre}</button>`).join('');
+  $('picker-body').innerHTML = principales
+    + `<div class="pick-label">Otra tienda</div><div class="pick-grid">${otras}</div>`
+    + `<button class="pick-cancel" data-store="">Cancelar</button>`;
+  qa('[data-store]', $('picker-body')).forEach(b => b.addEventListener('click', () => {
+    const nombre = b.dataset.store;
+    const fn = pickerOnPick;
+    closeStorePicker();
+    if (nombre && fn) fn(nombre);
+  }));
+  pickerOverlay.classList.add('open'); picker.classList.add('open');
+}
+
+function closeStorePicker() {
+  pickerOverlay.classList.remove('open'); picker.classList.remove('open');
+  pickerOnPick = null;
+}
+pickerOverlay.addEventListener('click', closeStorePicker);
 
 // TOAST
 let toastTimer;
