@@ -466,6 +466,11 @@ const sheetList   = $('sheet-list');
 const searchEl    = $('search');
 const toastEl     = $('toast');
 
+// Convierte un texto en "texto seguro" antes de meterlo en el HTML,
+// para que un nombre o una nota con < > & " ' se vea tal cual y no rompa la página.
+const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 // BOOTSTRAP
 (async () => {
   const { data: { session } } = await db.auth.getSession();
@@ -562,18 +567,18 @@ function renderActive() {
 function cardHTML(p) {
   const stateClass = p.estado === 'Falta' ? 'falta' : 'asignado';
   const stateLabel = p.estado === 'Falta' ? '⚠️ Falta' : '🟡 Asig.';
-  const qty  = (p.cantidad && p.cantidad != 1) ? `<span class="qty-chip">×${p.cantidad}</span>` : '';
-  const note = p.notas ? `<div class="card-notes">${p.notas}</div>` : '';
+  const qty  = (p.cantidad && p.cantidad != 1) ? `<span class="qty-chip">×${escapeHTML(p.cantidad)}</span>` : '';
+  const note = p.notas ? `<div class="card-notes">${escapeHTML(p.notas)}</div>` : '';
   return `
-    <div class="product-card" data-id="${p.id}" data-super="${p.supermercado || ''}">
+    <div class="product-card" data-id="${p.id}" data-super="${escapeHTML(p.supermercado)}">
       <div class="card-body" data-action="toggle" data-id="${p.id}">
-        <div class="card-name">${p.nombre}</div>
+        <div class="card-name">${escapeHTML(p.nombre)}</div>
         <div class="card-meta">
           <span class="super-dot"></span>
           <span class="super-label" data-action="change-super" data-id="${p.id}"
                 style="text-decoration:underline;text-decoration-style:dotted;cursor:pointer;">
-            ${p.supermercado || '—'}
-          </span>${p.categoria ? ' · ' + p.categoria : ''}
+            ${escapeHTML(p.supermercado || '—')}
+          </span>${p.categoria ? ' · ' + escapeHTML(p.categoria) : ''}
           ${qty}
         </div>
         ${note}
@@ -736,8 +741,8 @@ function renderCatalog() {
     return `<div class="sheet-item" data-id="${p.id}">
       <div class="sheet-item-icon ${iconCls}">${icon}</div>
       <div class="sheet-item-info">
-        <div class="sheet-item-name">${p.nombre}</div>
-        <div class="sheet-item-sub">${sub}</div>
+        <div class="sheet-item-name">${escapeHTML(p.nombre)}</div>
+        <div class="sheet-item-sub">${escapeHTML(sub)}</div>
       </div>
       <button class="btn-add" data-id="${p.id}">+ Añadir</button>
     </div>`;
