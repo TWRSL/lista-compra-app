@@ -733,7 +733,7 @@ async function loadCatalog() {
   sheetList.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
   const activeIds = activeList.map(p => p.id);
   let q = db.from('productos').select('id, nombre, categoria, supermercado, cantidad')
-    .eq('estado', 'Hay').order('nombre').limit(300);
+    .eq('estado', 'Hay').order('nombre');   // sin límite: se carga todo el catálogo (228 hoy)
   if (activeIds.length > 0) q = q.not('id', 'in', `(${activeIds.join(',')})`);
   const { data, error } = await q;
   if (error) { sheetList.innerHTML = '<div class="loading">Error al cargar. Intenta de nuevo.</div>'; return; }
