@@ -1,3 +1,33 @@
+# =====================================================================
+# Lista de la compra: datos privados que NUNCA deben subirse (Bloque 3C)
+# Viven en la carpeta ListaCompraDoc, fuera del repositorio. Estas reglas
+# son una red de seguridad por si alguno se copia aqui por error.
+# =====================================================================
+# Clave secreta de Supabase
+clave_supabase*.txt
+*clave*.txt
+# Sinonimos y candidatos (habitos de compra y datos de salud)
+sinonimos*.csv
+candidatos*.csv
+# Tickets (originales .md/.txt y el fichero combinado)
+tickets*.txt
+Mercadona_*
+Ahorramas_*
+Ahorram*s_*
+Aldi_*
+Carrefour_*
+Hipercor_*
+Supercor_*
+Alcampo_*
+Dia_*
+# Carpetas de copias de seguridad y registros del pipeline
+copias/
+registros/
+ListaCompraDoc/
+# Scripts antiguos que llevaban la clave dentro
+update_catalog*.ps1
+upload_catalog*.ps1
+
 # Logs
 logs
 *.log
