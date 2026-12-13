@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#  build_tickets.ps1  v4  (13/12/2026: busca ListaCompraDoc, sin rutas personales)
+#  build_tickets.ps1  v5  (14/12/2026: marca cada ticket con su archivo; nunca lo repite)
 #  Combina todos los .md de la carpeta en tickets.txt
 #  Compatible con formato antiguo (**negrita**) y nuevo (\*\*negrita\*\*)
 #  Soporta: Mercadona, Ahorramás, ALDI, DIA, Alcampo
@@ -101,11 +101,19 @@ foreach ($archivo in $archivos) {
         Write-Host "AVISO    $($archivo.Name) - usando nombre de archivo como clave" -ForegroundColor DarkYellow
     }
 
+    # Marca de archivo: cada ticket se guarda con una linea "Archivo: <nombre>".
+    # Si esa linea ya esta en tickets.txt, el ticket ya se anadio (aunque no tenga factura).
+    $marca = "Archivo: " + $archivo.BaseName
+    if ($contenidoActual -match ('(?m)^' + [regex]::Escape($marca) + '\s*$')) { $yaExiste = $true }
+
     if ($yaExiste) {
         Write-Host "SALTADO  $($archivo.Name)  [$clave]" -ForegroundColor Yellow
         $contSkip++
     } else {
-        $nuevos.Add($md.TrimEnd())
+        $bloqueTicket = $marca + "`n`n" + $md.TrimEnd()
+        $nuevos.Add($bloqueTicket)
+        # Para que dos archivos con la misma factura en la misma ejecucion no entren dos veces
+        $contenidoActual += "`n" + $bloqueTicket
         Write-Host "ANADIDO  $($archivo.Name)  [$clave]" -ForegroundColor Green
         $contAdd++
     }
@@ -115,7 +123,7 @@ foreach ($archivo in $archivos) {
 if ($nuevos.Count -gt 0) {
     $separador = "`n`n" + ("=" * 60) + "`n`n"
 
-    if ($contenidoActual) {
+    if (Test-Path $salida) {
         $bloque = $separador + ($nuevos -join $separador)
         Add-Content -Path $salida -Value $bloque -Encoding UTF8
     } else {
