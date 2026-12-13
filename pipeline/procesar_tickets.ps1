@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#  procesar_tickets.ps1  v5  (Bloque 3C, 13/12/2026: sin rutas personales; busca ListaCompraDoc)
+#  procesar_tickets.ps1  v6  (Bloque 3C, 14/12/2026: "sin gluten" no cuenta como parecido)
 #  Sustituye a update_catalog.ps1 + upload_catalog.ps1.
 #
 #  FLUJO SEMANAL:
@@ -110,7 +110,7 @@ function Plano($s) {
     return ($r -replace '\s+', ' ').Trim()
 }
 
-$PALABRAS_VACIAS = @('de','del','la','el','los','las','en','y','con','para','al')
+$PALABRAS_VACIAS = @('de','del','la','el','los','las','en','y','con','para','al','sin','gluten','glu')
 function Palabras($s) {
     $out = @()
     foreach ($w in (Plano $s).Split(' ')) {
@@ -124,7 +124,12 @@ function Palabras($s) {
     return ,$out
 }
 
+function EsSinGluten($s) { return ((Plano $s) -match '\bsin glu') }
+
 function Parecido($a, $b) {
+    # Un producto sin gluten solo se parece a productos sin gluten (y uno normal, a normales).
+    # "sin gluten" no cuenta como palabra en comun.
+    if ((EsSinGluten $a) -ne (EsSinGluten $b)) { return 0.0 }
     # Jaccard: palabras comunes / palabras totales
     $pa = Palabras $a; $pb = Palabras $b
     if ($pa.Count -eq 0 -or $pb.Count -eq 0) { return 0.0 }
