@@ -20,6 +20,9 @@ Hipercor_*
 Supercor_*
 Alcampo_*
 Dia_*
+# Originales de tickets (PDF de email y fotos "Ticket...")
+*.pdf
+Ticket*
 # Carpetas de copias de seguridad y registros del pipeline
 copias/
 registros/

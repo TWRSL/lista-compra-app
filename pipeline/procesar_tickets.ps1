@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#  procesar_tickets.ps1  v6  (Bloque 3C, 14/12/2026: "sin gluten" no cuenta como parecido)
+#  procesar_tickets.ps1  v7  (Bloque 3C, 15/12/2026: firma propia para las claves nuevas sb_secret)
 #  Sustituye a update_catalog.ps1 + upload_catalog.ps1.
 #
 #  FLUJO SEMANAL:
@@ -67,6 +67,9 @@ $TIENDAS = @(
     @{ nombre = "DIA";                patron = '\bDIA\b|(?i)DIA RETAIL|GRUPO DIA' }
 )
 $IGNORAR = "(ignorar)"
+# Supabase rechaza las claves secretas nuevas (sb_secret_) si la peticion parece de un navegador,
+# y PowerShell se presenta por defecto como "Mozilla/5.0 ...". Con esta firma propia no hay confusion.
+$FIRMA = "ListaCompra-pipeline/1.0 (PowerShell)"
 $CONFLICTO = "<<varios destinos>>"   # marca interna: no se usa para vincular solo
 $UTF8BOM = New-Object System.Text.UTF8Encoding($true)
 $UTF8    = New-Object System.Text.UTF8Encoding($false)
@@ -227,7 +230,7 @@ function LeerCatalogo($columnas) {
     $offset = 0; $pagina = 1000
     do {
         $uri = "$supabaseUrl/rest/v1/productos?select=$columnas&order=id.asc&limit=$pagina&offset=$offset"
-        $resp = Invoke-WebRequest -Uri $uri -Headers (Cabeceras) -Method GET -UseBasicParsing
+        $resp = Invoke-WebRequest -Uri $uri -Headers (Cabeceras) -Method GET -UseBasicParsing -UserAgent $FIRMA
         $lote = @((LeerUtf8Respuesta $resp) | ConvertFrom-Json)
         # En PowerShell 5.1 un array JSON llega como un solo objeto: se aplana
         $lote = @($lote | ForEach-Object { $_ })
@@ -245,7 +248,7 @@ function CrearProducto($nombre, $categoria, $tienda) {
     $h["Prefer"] = "return=minimal"
     try {
         Invoke-WebRequest -Uri "$supabaseUrl/rest/v1/productos" -Headers $h -Method POST `
-            -Body ($UTF8.GetBytes($json)) -ContentType "application/json; charset=utf-8" -UseBasicParsing | Out-Null
+            -Body ($UTF8.GetBytes($json)) -ContentType "application/json; charset=utf-8" -UseBasicParsing -UserAgent $FIRMA | Out-Null
         return "creado"
     } catch {
         if ((EstadoHttp $_) -eq 409) { return "existia" }   # el indice unico lo ha rechazado
