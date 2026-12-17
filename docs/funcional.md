@@ -1,11 +1,11 @@
 # Especificación funcional — Lista de la Compra Familiar
 
-*Actualizado: 18/12/2026. Describe la app tal como funciona hoy (Bloque 3B: «Otra tienda», Deshacer y arreglos; Bloque 5A: secciones en el +) y los datos tras los cambios de categorías del 16/12/2026.*
+*Actualizado: 18/12/2026. Describe la app tal como funciona hoy (Bloque 3B: «Otra tienda», Deshacer y arreglos; Bloque 5A: secciones en el + y en la lista) y los datos tras los cambios de categorías del 16/12/2026.*
 
 ## Pantallas
 
 1. **Login:** email y contraseña. No hay registro: las cuentas las crea el administrador en Supabase.
-2. **Lista activa:** pestañas **Todos · Mercadona · Ahorramás · ALDI · Otras**, cada una con su contador. «Otras» agrupa las tiendas secundarias. Los productos sin tienda solo aparecen en «Todos». Dentro, los productos pendientes agrupados por estado.
+2. **Lista activa:** pestañas **Todos · Mercadona · Ahorramás · ALDI · Otras**, cada una con su contador. «Otras» agrupa las tiendas secundarias. Los productos sin tienda solo aparecen en «Todos». Dentro, los productos pendientes **agrupados por sección** (Huerta · Proteínas · Lácteos · Despensa · Bebidas · Droguería), en el orden del recorrido del súper; el estado de cada uno se ve en su etiqueta (⚠️ Falta / 🟡 Asig.). La app abre en «Todos».
 3. **Catálogo (botón +):** hoja inferior con buscador y 6 botones de **sección**: 🥬 Huerta · 🥩 Proteínas · 🥛 Lácteos · 🥫 Despensa · 🥤 Bebidas · 🧴 Droguería. Muestra todos los productos que no están en la lista (sin límite).
    - **Sin botón pulsado:** todo el catálogo, agrupado por sección (un subtítulo por sección).
    - **Con un botón pulsado:** solo esa sección, con un subtítulo por categoría (p. ej. Panadería · Básicos · Snacks y dulces) que se queda fijo arriba al desplazarse, y atajos encima de la lista para saltar a cada categoría. Volver a pulsar el botón lo quita. Al pulsar un botón se borra la búsqueda.
@@ -25,7 +25,7 @@ Todos los productos viven en una sola tabla (`productos`). La lista activa y el 
 | **Falta** | Lista activa | Al tocarlo en el catálogo |
 | **Asignado** | Lista activa | Al tocar la tarjeta (alterna Falta ↔ Asignado) o con 🏪 |
 
-- **Tienda:** cada tarjeta muestra un botón con la tienda («Mercadona ▾») o «Elegir tienda ▾» si no tiene. Al tocarlo se abre el selector; se guarda el nombre real de la tienda (p. ej. «DIA»). La pantalla cambia al momento y, si falla la conexión, vuelve a como estaba.
+- **Tienda:** cada tarjeta muestra un botón con la tienda («Mercadona ▾») o, si no tiene, «Elegir tienda ▾» destacado en ámbar. Al tocarlo se abre el selector; se guarda el nombre real de la tienda (p. ej. «DIA»). La pantalla cambia al momento y, si falla la conexión, vuelve a como estaba.
 - **Comprado (✓):** se guarda al momento. Durante 5 s el aviso ofrece **Deshacer**, que devuelve el producto a la lista con su estado y su fecha de compra anteriores.
 - **Volver a la app:** al volver desde segundo plano, la lista se refresca sola y se reconecta el tiempo real.
 

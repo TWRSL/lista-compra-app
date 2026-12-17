@@ -203,7 +203,9 @@
       -webkit-tap-highlight-color: transparent;
     }
     .super-btn:active { background: #E2E8F0; }
-    .super-btn.no-store { color: var(--text-2); border-style: dashed; }
+    /* Sin tienda: destacado en ámbar para que salte a la vista al repasar la lista */
+    .super-btn.no-store { background: #FEF3C7; border-color: #F59E0B; color: #92400E; }
+    .super-btn.no-store .caret { color: #92400E; }
     .super-btn .caret { font-size: 9px; color: var(--text-2); }
     .qty-chip {
       background: #F1F5F9; border-radius: 5px;
@@ -697,11 +699,13 @@ function renderActive() {
     return;
   }
 
-  const falta    = view.filter(p => p.estado === 'Falta');
-  const asignado = view.filter(p => p.estado === 'Asignado');
+  // Agrupada por secciones, en el orden del recorrido del súper (D-40).
+  // El estado (Falta / Asignado) se sigue viendo en la etiqueta de cada tarjeta.
   let html = '';
-  if (falta.length)    html += `<div class="section-lbl">🔴 Falta · ${falta.length}</div>` + falta.map(cardHTML).join('');
-  if (asignado.length) html += `<div class="section-lbl">🟡 Asignado · ${asignado.length}</div>` + asignado.map(cardHTML).join('');
+  SECCIONES.forEach(sec => {
+    const items = view.filter(p => seccionDe(p) === sec).sort(porSeccion);
+    if (items.length) html += `<div class="section-lbl">${sec.emoji} ${sec.label} · ${items.length}</div>` + items.map(cardHTML).join('');
+  });
   appContent.innerHTML = html;
   bindCardEvents();
 }
