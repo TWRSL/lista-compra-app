@@ -304,11 +304,30 @@
     }
     .search-box::placeholder { color: #94A3B8; }
     .search-box:focus { border-color: var(--green); }
-    .sheet-chips {
-      display: flex; gap: 7px; padding: 8px 18px 10px;
+    /* Hoja del +: 6 botones de sección, atajos a cada subsección y subtítulos fijos */
+    .sec-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+      padding: 2px 18px 10px; flex-shrink: 0;
+    }
+    .sec-btn {
+      height: 46px; border-radius: 11px; border: 1.5px solid var(--border);
+      background: transparent; color: var(--text-1); font-family: inherit;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      -webkit-tap-highlight-color: transparent; transition: all .15s;
+    }
+    .sec-btn.active { background: var(--text-1); border-color: var(--text-1); color: #F8FAFC; }
+    .jump-bar {
+      display: flex; gap: 7px; padding: 0 18px 10px;
       overflow-x: auto; scrollbar-width: none; flex-shrink: 0;
     }
-    .sheet-chips::-webkit-scrollbar { display: none; }
+    .jump-bar:empty { display: none; }
+    .jump-bar::-webkit-scrollbar { display: none; }
+    .sheet-sec {
+      position: sticky; top: 0; z-index: 1; background: var(--surface);
+      font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+      color: var(--text-2); padding: 10px 6px 6px; border-bottom: 1px solid #F1F5F9;
+    }
     .chip {
       flex-shrink: 0; padding: 5px 13px; border-radius: 20px;
       font-size: 12px; font-weight: 600;
@@ -456,10 +475,8 @@
     <input class="search-box" id="search" type="search"
            placeholder="Buscar producto…" autocomplete="off">
   </div>
-  <div class="sheet-chips">
-    <button class="chip active" data-f="todos">Todos</button>
-    <!-- Los chips de cada tienda se crean desde SUPERS (en el JS) -->
-  </div>
+  <div class="sec-grid" id="sec-grid"><!-- Los 6 botones se crean desde SECCIONES (en el JS) --></div>
+  <div class="jump-bar" id="jump-bar"></div>
   <div class="sheet-list" id="sheet-list"></div>
 </div>
 
@@ -486,7 +503,7 @@ const { createClient } = window.supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let activeTab   = 'todos';
-let sheetFilter = 'todos';
+let sheetSec    = null;   // sección pulsada en la hoja del + (null = todas)
 let sheetQuery  = '';
 let activeList  = [];
 let catalog     = [];
@@ -527,6 +544,27 @@ const SUPERS = [
 ];
 const superInfo = nombre => SUPERS.find(s => s.nombre === nombre);
 
+// SECCIONES (D-40): los 6 botones de la hoja del +, en el orden del recorrido del súper.
+// cats: categorías de Supabase que agrupa cada una, en el orden de sus subtítulos.
+// Un producto con una categoría que no esté aquí (o sin categoría) va a Despensa.
+const SECCIONES = [
+  { key: 'huerta',    label: 'Huerta',    emoji: '🥬', cats: ['Fruta', 'Verdura'] },
+  { key: 'proteinas', label: 'Proteínas', emoji: '🥩', cats: ['Carnicería', 'Pollería', 'Pescado', 'Embutidos', 'Huevos'] },
+  { key: 'lacteos',   label: 'Lácteos',   emoji: '🥛', cats: ['Lácteos'] },
+  { key: 'despensa',  label: 'Despensa',  emoji: '🥫', cats: ['Panadería', 'Básicos', 'Snacks y dulces'] },
+  { key: 'bebidas',   label: 'Bebidas',   emoji: '🥤', cats: ['Bebidas'] },
+  { key: 'drogueria', label: 'Droguería', emoji: '🧴', cats: ['Limpieza', 'Higiene'] },
+];
+const SIN_SECCION = 'despensa';
+const seccionDe = p => SECCIONES.find(s => s.cats.includes(p.categoria)) || SECCIONES.find(s => s.key === SIN_SECCION);
+const subDe     = p => p.categoria || 'Sin categoría';
+// Posición para ordenar: sección, luego subsección (las desconocidas al final), luego nombre
+function ordenSeccion(p) {
+  const s = seccionDe(p), i = s.cats.indexOf(p.categoria);
+  return SECCIONES.indexOf(s) * 100 + (i === -1 ? 99 : i);
+}
+const porSeccion = (a, b) => ordenSeccion(a) - ordenSeccion(b) || a.nombre.localeCompare(b.nombre, 'es');
+
 // ¿El producto entra en esta pestaña / chip? ('todos', una tienda principal u 'otras')
 function matchesStore(p, filtro) {
   if (filtro === 'todos') return true;
@@ -534,10 +572,9 @@ function matchesStore(p, filtro) {
   return p.supermercado === filtro;
 }
 
-// Crea las pestañas y los chips: una por tienda principal y una «Otras»
+// Crea las pestañas: una por tienda principal y una «Otras»
 (function buildStoreUI() {
   const tabsBar = qs('.tabs-bar');
-  const chips   = qs('.sheet-chips');
   const grupos  = [
     ...SUPERS.filter(s => s.principal).map(s => ({ key: s.nombre, label: s.nombre, emoji: s.emoji, color: s.color })),
     { key: 'otras', label: 'Otras', emoji: OTRA.emoji, color: OTRA.color },
@@ -548,9 +585,13 @@ function matchesStore(p, filtro) {
          <span class="tab-emoji">${g.emoji}</span><span>${g.label}</span>
          <span class="tab-badge">0</span>
        </button>`);
-    chips.insertAdjacentHTML('beforeend',
-      `<button class="chip" data-f="${g.key}">${g.label}</button>`);
   });
+})();
+
+// Crea los 6 botones de sección de la hoja del +
+(function buildSeccionesUI() {
+  $('sec-grid').innerHTML = SECCIONES.map(s =>
+    `<button class="sec-btn" data-s="${s.key}"><span>${s.emoji}</span><span>${s.label}</span></button>`).join('');
 })();
 
 // BOOTSTRAP
@@ -824,8 +865,7 @@ overlay.addEventListener('click', closeSheet);
 
 function openSheet() {
   overlay.classList.add('open'); sheet.classList.add('open');
-  searchEl.value = ''; sheetQuery = ''; sheetFilter = 'todos';
-  qa('.chip').forEach(c => c.classList.toggle('active', c.dataset.f === 'todos'));
+  searchEl.value = ''; sheetQuery = ''; setSeccion(null);
   loadCatalog();
   setTimeout(() => searchEl.focus(), 320);
 }
@@ -834,18 +874,27 @@ function closeSheet() {
   overlay.classList.remove('open'); sheet.classList.remove('open'); searchEl.blur();
 }
 
-qa('.chip').forEach(chip => {
-  chip.addEventListener('click', () => {
-    qa('.chip').forEach(c => c.classList.remove('active'));
-    chip.classList.add('active');
-    sheetFilter = chip.dataset.f;
+// Botón de sección: pulsarlo filtra; volver a pulsarlo lo quita.
+// Al pulsar uno se borra la búsqueda y se cierra el teclado (se está explorando, no buscando).
+function setSeccion(key) {
+  sheetSec = key;
+  qa('.sec-btn').forEach(b => b.classList.toggle('active', b.dataset.s === key));
+}
+qa('.sec-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    setSeccion(sheetSec === btn.dataset.s ? null : btn.dataset.s);
+    if (searchEl.value) { searchEl.value = ''; sheetQuery = ''; }
+    searchEl.blur();
+    sheetList.scrollTop = 0;
     renderCatalog();
   });
 });
 
+// Escribir busca en todo el catálogo: si había una sección pulsada, se desmarca
 searchEl.addEventListener('input', e => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { sheetQuery = e.target.value.trim(); renderCatalog(); }, 200);
+  if (e.target.value.trim() && sheetSec) setSeccion(null);
+  searchTimer = setTimeout(() => { sheetQuery = e.target.value.trim(); sheetList.scrollTop = 0; renderCatalog(); }, 200);
 });
 
 // CATALOG
@@ -862,32 +911,65 @@ async function loadCatalog() {
 }
 
 function renderCatalog() {
+  const jumpBar = $('jump-bar');
   let list = catalog;
-  if (sheetFilter !== 'todos') list = list.filter(p => matchesStore(p, sheetFilter));
   if (sheetQuery) {
     const q = sheetQuery.toLowerCase();
-    list = list.filter(p => p.nombre.toLowerCase().includes(q) || (p.categoria || '').toLowerCase().includes(q));
+    list = list.filter(p => p.nombre.toLowerCase().includes(q)
+      || (p.categoria || '').toLowerCase().includes(q)
+      || seccionDe(p).label.toLowerCase().includes(q));
+  } else if (sheetSec) {
+    list = list.filter(p => seccionDe(p).key === sheetSec);
   }
   if (list.length === 0) {
+    jumpBar.innerHTML = '';
     sheetList.innerHTML = `<div class="empty" style="padding:40px 20px">
       <div class="empty-icon" style="font-size:36px">🔍</div>
-      <p>Sin resultados.<br>Prueba otro término.</p></div>`;
+      <p>${sheetQuery ? 'Sin resultados.<br>Prueba otro término.' : 'Todo lo de esta sección<br>ya está en la lista.'}</p></div>`;
     return;
   }
-  sheetList.innerHTML = list.map(p => {
-    const s   = superInfo(p.supermercado);
-    const sub = [p.supermercado, p.categoria].filter(Boolean).join(' · ');
-    return `<div class="sheet-item" data-id="${p.id}">
-      <div class="sheet-item-icon" ${s ? `style="--bgc:${s.fondo}"` : ''}>${s ? s.emoji : '🛒'}</div>
-      <div class="sheet-item-info">
-        <div class="sheet-item-name">${escapeHTML(p.nombre)}</div>
-        <div class="sheet-item-sub">${escapeHTML(sub)}</div>
-      </div>
-      <button class="btn-add" data-id="${p.id}">+ Añadir</button>
-    </div>`;
-  }).join('');
+  list = [...list].sort(porSeccion);
+
+  // Subtítulos: con una sección pulsada, uno por categoría (Fruta, Verdura…);
+  // sin sección, uno por sección (Huerta, Proteínas…). Al buscar, igual que sin sección.
+  const grupoDe = sheetSec && !sheetQuery ? subDe : (p => { const s = seccionDe(p); return `${s.emoji} ${s.label}`; });
+  const grupos = [];
+  list.forEach(p => {
+    const g = grupoDe(p);
+    if (!grupos.length || grupos[grupos.length - 1].nombre !== g) grupos.push({ nombre: g, items: [] });
+    grupos[grupos.length - 1].items.push(p);
+  });
+
+  // Atajos: solo con una sección pulsada y si tiene más de una subsección
+  jumpBar.innerHTML = (sheetSec && !sheetQuery && grupos.length > 1)
+    ? grupos.map((g, i) => `<button class="chip" data-g="${i}">${escapeHTML(g.nombre)} · ${g.items.length}</button>`).join('')
+    : '';
+
+  sheetList.innerHTML = grupos.map((g, i) =>
+    `<div class="sheet-sec" id="sheet-sec-${i}">${escapeHTML(g.nombre)} · ${g.items.length}</div>` +
+    g.items.map(p => {
+      const s   = superInfo(p.supermercado);
+      // Con una sección pulsada el subtítulo ya dice la categoría: debajo solo la tienda
+      const sub = (sheetSec && !sheetQuery ? [p.supermercado] : [p.supermercado, p.categoria]).filter(Boolean).join(' · ');
+      return `<div class="sheet-item" data-id="${p.id}">
+        <div class="sheet-item-icon" ${s ? `style="--bgc:${s.fondo}"` : ''}>${s ? s.emoji : '🛒'}</div>
+        <div class="sheet-item-info">
+          <div class="sheet-item-name">${escapeHTML(p.nombre)}</div>
+          <div class="sheet-item-sub">${escapeHTML(sub)}</div>
+        </div>
+        <button class="btn-add" data-id="${p.id}">+ Añadir</button>
+      </div>`;
+    }).join('')
+  ).join('');
+
   qa('.sheet-item', sheetList).forEach(item => {
     item.addEventListener('click', () => addToActive(Number(item.dataset.id)));
+  });
+  qa('.chip', jumpBar).forEach(chip => {
+    chip.addEventListener('click', () => {
+      const h = $('sheet-sec-' + chip.dataset.g);
+      if (h) sheetList.scrollTop = h.offsetTop - sheetList.firstElementChild.offsetTop;
+    });
   });
 }
 

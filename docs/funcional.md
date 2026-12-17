@@ -1,12 +1,17 @@
 # Especificación funcional — Lista de la Compra Familiar
 
-*Actualizado: 01/12/2026. Describe la app tal como funciona hoy (Bloque 3B: «Otra tienda», Deshacer y arreglos) y los datos tras la limpieza del 29/11/2026.*
+*Actualizado: 18/12/2026. Describe la app tal como funciona hoy (Bloque 3B: «Otra tienda», Deshacer y arreglos; Bloque 5A: secciones en el +) y los datos tras los cambios de categorías del 16/12/2026.*
 
 ## Pantallas
 
 1. **Login:** email y contraseña. No hay registro: las cuentas las crea el administrador en Supabase.
 2. **Lista activa:** pestañas **Todos · Mercadona · Ahorramás · ALDI · Otras**, cada una con su contador. «Otras» agrupa las tiendas secundarias. Los productos sin tienda solo aparecen en «Todos». Dentro, los productos pendientes agrupados por estado.
-3. **Catálogo (botón +):** hoja inferior con buscador y chips **Todos · Mercadona · Ahorramás · ALDI · Otras**. Muestra todos los productos que no están en la lista (sin límite).
+3. **Catálogo (botón +):** hoja inferior con buscador y 6 botones de **sección**: 🥬 Huerta · 🥩 Proteínas · 🥛 Lácteos · 🥫 Despensa · 🥤 Bebidas · 🧴 Droguería. Muestra todos los productos que no están en la lista (sin límite).
+   - **Sin botón pulsado:** todo el catálogo, agrupado por sección (un subtítulo por sección).
+   - **Con un botón pulsado:** solo esa sección, con un subtítulo por categoría (p. ej. Panadería · Básicos · Snacks y dulces) que se queda fijo arriba al desplazarse, y atajos encima de la lista para saltar a cada categoría. Volver a pulsar el botón lo quita. Al pulsar un botón se borra la búsqueda.
+   - **Al escribir:** busca en todo el catálogo (nombre, categoría o sección) y desmarca el botón pulsado.
+   - Al tocar un producto se añade a la lista y la hoja sigue abierta para añadir más.
+   - La hoja ya no tiene filtro por tienda: la tienda se elige después, en la tarjeta o con 🏪.
 4. **Selector de tienda:** hoja inferior con las 3 tiendas principales en grande y, debajo, «Otra tienda» con las secundarias. Se abre al tocar la tienda de una tarjeta y con el botón 🏪.
 5. **Asignar todos (botón 🏪):** abre el selector y asigna la tienda elegida a todos los productos en «Falta» (incluidos los de otras tiendas).
 
@@ -40,7 +45,7 @@ Para añadir o cambiar una tienda basta con editar `SUPERS`.
 | Columna | Uso |
 |---|---|
 | `nombre` | Nombre del producto. **Único** (sin distinguir mayúsculas): la base de datos rechaza duplicados |
-| `categoria` | Fruta, Verdura, Carnicería, Embutidos, Pollería, Pescado, Lácteos y huevos, Panadería, Despensa, Bebidas, Snacks y dulces, Limpieza, Higiene, Congelados, Otros |
+| `categoria` | 14 categorías, agrupadas en la app en 6 secciones (`SECCIONES`, en `index.html`): **Huerta** (Fruta, Verdura) · **Proteínas** (Carnicería, Pollería, Pescado, Embutidos, Huevos) · **Lácteos** (Lácteos) · **Despensa** (Panadería, Básicos, Snacks y dulces) · **Bebidas** (Bebidas) · **Droguería** (Limpieza, Higiene). Un producto con otra categoría o sin ella aparece en Despensa. Los congelados van en la categoría que tendrían sin congelar |
 | `supermercado` | Tienda habitual o la elegida esta semana. Vacío = sin asignar |
 | `estado` | Hay / Falta / Asignado (por defecto: Hay) |
 | `cantidad`, `notas` | Texto libre (p. ej. marca o formato) |
