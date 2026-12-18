@@ -10,7 +10,7 @@
    - **Sin botón pulsado:** todo el catálogo, agrupado por sección (un subtítulo por sección).
    - **Con un botón pulsado:** solo esa sección, con un subtítulo por categoría (p. ej. Panadería · Básicos · Snacks y dulces) que se queda fijo arriba al desplazarse, y atajos encima de la lista para saltar a cada categoría. Volver a pulsar el botón lo quita. Al pulsar un botón se borra la búsqueda.
    - **Al escribir:** busca en todo el catálogo (nombre, categoría o sección) y desmarca el botón pulsado.
-   - Al tocar un producto se añade a la lista y la hoja sigue abierta para añadir más.
+   - Al tocar un producto se añade a la lista y la hoja sigue abierta para añadir más. Si venía de una búsqueda, el buscador se vacía solo (y el teclado sigue abierto si se estaba escribiendo). La ✕ grande del buscador lo borra de una vez.
    - La hoja ya no tiene filtro por tienda: la tienda se elige después, en la tarjeta o con 🏪.
 4. **Selector de tienda:** hoja inferior con las 3 tiendas principales en grande y, debajo, «Otra tienda» con las secundarias. Se abre al tocar la tienda de una tarjeta y con el botón 🏪.
 5. **Asignar todos (botón 🏪):** abre el selector y asigna la tienda elegida a todos los productos en «Falta» (incluidos los de otras tiendas).

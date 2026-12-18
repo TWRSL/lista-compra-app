@@ -305,6 +305,17 @@
       color: var(--text-1); outline: none; transition: border-color .2s;
     }
     .search-box::placeholder { color: #94A3B8; }
+    /* P-32: ✕ grande propia en lugar de la diminuta de iOS */
+    .search-wrap { position: relative; }
+    .search-wrap .search-box { padding-right: 48px; }
+    .search-box::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+    .search-clear {
+      position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+      width: 44px; height: 44px; border: none; background: transparent;
+      font-size: 20px; color: var(--text-2); cursor: pointer; font-family: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .search-clear[hidden] { display: none; }
     .search-box:focus { border-color: var(--green); }
     /* Hoja del +: 6 botones de sección, atajos a cada subsección y subtítulos fijos */
     .sec-grid {
@@ -474,8 +485,11 @@
   <div class="sheet-handle"></div>
   <div class="sheet-top">
     <div class="sheet-title">Añadir a la lista</div>
-    <input class="search-box" id="search" type="search"
-           placeholder="Buscar producto…" autocomplete="off">
+    <div class="search-wrap">
+      <input class="search-box" id="search" type="search"
+             placeholder="Buscar producto…" autocomplete="off">
+      <button class="search-clear" id="search-clear" type="button" aria-label="Borrar búsqueda" hidden>✕</button>
+    </div>
   </div>
   <div class="sec-grid" id="sec-grid"><!-- Los 6 botones se crean desde SECCIONES (en el JS) --></div>
   <div class="jump-bar" id="jump-bar"></div>
@@ -869,7 +883,7 @@ overlay.addEventListener('click', closeSheet);
 
 function openSheet() {
   overlay.classList.add('open'); sheet.classList.add('open');
-  searchEl.value = ''; sheetQuery = ''; setSeccion(null);
+  searchEl.value = ''; sheetQuery = ''; searchClear.hidden = true; setSeccion(null);
   loadCatalog();
   setTimeout(() => searchEl.focus(), 320);
 }
@@ -887,15 +901,31 @@ function setSeccion(key) {
 qa('.sec-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     setSeccion(sheetSec === btn.dataset.s ? null : btn.dataset.s);
-    if (searchEl.value) { searchEl.value = ''; sheetQuery = ''; }
+    if (searchEl.value) { searchEl.value = ''; sheetQuery = ''; searchClear.hidden = true; }
     searchEl.blur();
     sheetList.scrollTop = 0;
     renderCatalog();
   });
 });
 
+// P-32: vaciar el buscador. La ✕ solo se ve si hay texto.
+const searchClear = $('search-clear');
+function clearSearch() {
+  clearTimeout(searchTimer);
+  searchEl.value = ''; sheetQuery = ''; searchClear.hidden = true;
+  sheetList.scrollTop = 0;
+  renderCatalog();
+}
+searchClear.addEventListener('pointerdown', e => e.preventDefault());   // que el buscador no pierda el foco
+searchClear.addEventListener('click', () => { clearSearch(); searchEl.focus(); });
+
+// Al tocar la lista se apunta si se estaba escribiendo, para dejar el teclado como estaba
+let estabaEscribiendo = false;
+sheetList.addEventListener('pointerdown', () => { estabaEscribiendo = document.activeElement === searchEl; });
+
 // Escribir busca en todo el catálogo: si había una sección pulsada, se desmarca
 searchEl.addEventListener('input', e => {
+  searchClear.hidden = !e.target.value;
   clearTimeout(searchTimer);
   if (e.target.value.trim() && sheetSec) setSeccion(null);
   searchTimer = setTimeout(() => { sheetQuery = e.target.value.trim(); sheetList.scrollTop = 0; renderCatalog(); }, 200);
@@ -967,7 +997,17 @@ function renderCatalog() {
   ).join('');
 
   qa('.sheet-item', sheetList).forEach(item => {
-    item.addEventListener('click', () => addToActive(Number(item.dataset.id)));
+    item.addEventListener('click', () => {
+      const id = Number(item.dataset.id);
+      if (sheetQuery || searchEl.value) {
+        // P-32: tras elegir un producto buscado, el buscador queda limpio para el siguiente
+        addToActive(id);
+        clearSearch();
+        if (estabaEscribiendo) searchEl.focus(); else searchEl.blur();
+      } else {
+        addToActive(id);   // explorando por secciones: la lista se queda como está
+      }
+    });
   });
   qa('.chip', jumpBar).forEach(chip => {
     chip.addEventListener('click', () => {
