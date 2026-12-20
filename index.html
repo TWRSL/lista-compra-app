@@ -418,6 +418,33 @@
     }
     .pick-main:active, .pick-small:active { background: #F1F5F9; }
     .pick-main.current, .pick-small.current { border-color: var(--green); background: var(--green-bg); }
+    /* P-42: crear producto nuevo */
+    .crear-link {
+      display: block; width: 100%; min-height: 46px; margin: 10px 0 4px;
+      background: transparent; border: 1.5px dashed var(--border); border-radius: 11px;
+      font-family: inherit; font-size: 13px; font-weight: 600; color: var(--text-2);
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .crear-sec { font-size: 12px; font-weight: 600; color: var(--text-2); margin: 10px 2px 6px; }
+    .crear-error { color: #B91C1C; font-size: 13px; font-weight: 600; margin: 12px 2px 0; min-height: 1px; }
+    .crear-parecidos {
+      margin-top: 14px; padding: 12px; border-radius: 12px;
+      background: #FEF3C7; border: 1.5px solid #F59E0B; color: #92400E;
+      font-size: 14px; font-weight: 600;
+    }
+    .crear-parecidos[hidden] { display: none; }
+    .crear-parecidos button {
+      display: block; width: 100%; min-height: 44px; margin-top: 8px;
+      border-radius: 10px; border: 1.5px solid #F59E0B; background: #fff;
+      font-family: inherit; font-size: 14px; font-weight: 600; color: #92400E; cursor: pointer;
+    }
+    .crear-parecidos button.no { background: transparent; border-color: transparent; color: var(--text-2); }
+    .crear-ok {
+      width: 100%; min-height: 50px; margin-top: 16px;
+      background: var(--green); border: none; border-radius: 12px;
+      font-family: inherit; font-size: 16px; font-weight: 700; color: #052e16; cursor: pointer;
+    }
+    .crear-ok:disabled { opacity: .6; }
     .pick-cancel {
       width: 100%; min-height: 46px; margin-top: 16px;
       background: transparent; border: none; border-radius: 10px;
@@ -513,6 +540,27 @@
     <div class="picker-sub" id="picker-sub"></div>
   </div>
   <div class="picker-body" id="picker-body"></div>
+</div>
+
+<!-- Crear producto nuevo (P-42): se abre desde «Crear producto nuevo…» en la hoja del + -->
+<div class="overlay" id="crear-overlay"></div>
+<div class="sheet" id="crear">
+  <div class="sheet-handle"></div>
+  <div class="sheet-top">
+    <div class="sheet-title">Producto nuevo</div>
+  </div>
+  <div class="picker-body">
+    <label class="pick-label" for="crear-nombre" style="display:block;margin-top:0">Nombre completo del producto</label>
+    <input class="search-box" id="crear-nombre" type="text" autocomplete="off" maxlength="60">
+    <div class="pick-label">Categoría</div>
+    <div id="crear-cats"></div>
+    <div class="pick-label">Tienda (opcional)</div>
+    <div class="pick-grid" id="crear-tiendas"></div>
+    <div class="crear-error" id="crear-error"></div>
+    <div class="crear-parecidos" id="crear-parecidos" hidden></div>
+    <button class="crear-ok" id="crear-ok">Crear y añadir a la lista</button>
+    <button class="pick-cancel" id="crear-cancel">Cancelar</button>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -861,7 +909,8 @@ function setupRealtime() {
 
 function handleRT({ eventType, new: nr, old: or }) {
   if (eventType === 'INSERT') {
-    if (nr.estado === 'Falta' || nr.estado === 'Asignado') {
+    // Si lo creó este móvil ya está en la lista: no duplicarlo
+    if ((nr.estado === 'Falta' || nr.estado === 'Asignado') && !activeList.some(p => p.id === nr.id)) {
       activeList.push(nr); refreshCounts(); renderActive();
     }
   }
@@ -999,11 +1048,14 @@ function renderCatalog() {
   } else if (sheetSec) {
     list = list.filter(p => seccionDe(p).key === sheetSec);
   }
+  // P-42: con 3 letras o más, al final de los resultados se ofrece crear un producto nuevo
+  const crearHTML = sheetQuery.length >= 3 ? `<button class="crear-link" id="crear-link">➕ Crear producto nuevo…</button>` : '';
   if (list.length === 0 && parecidos.length === 0) {
     jumpBar.innerHTML = '';
-    sheetList.innerHTML = `<div class="empty" style="padding:40px 20px">
+    sheetList.innerHTML = `<div class="empty" style="padding:40px 20px 16px">
       <div class="empty-icon" style="font-size:36px">🔍</div>
-      <p>${sheetQuery ? 'Sin resultados.<br>Prueba otro término.' : 'Todo lo de esta sección<br>ya está en la lista.'}</p></div>`;
+      <p>${sheetQuery ? 'Sin resultados.<br>Prueba otro término.' : 'Todo lo de esta sección<br>ya está en la lista.'}</p></div>` + crearHTML;
+    $('crear-link')?.addEventListener('click', () => openCrear(sheetQuery));
     return;
   }
   list = [...list].sort(porSeccion);
@@ -1039,7 +1091,8 @@ function renderCatalog() {
         <button class="btn-add" data-id="${p.id}">+ Añadir</button>
       </div>`;
     }).join('')
-  ).join('');
+  ).join('') + crearHTML;
+  $('crear-link')?.addEventListener('click', () => openCrear(sheetQuery));
 
   qa('.sheet-item', sheetList).forEach(item => {
     item.addEventListener('click', () => {
@@ -1174,6 +1227,125 @@ function closeStorePicker() {
   pickerOnPick = null;
 }
 pickerOverlay.addEventListener('click', closeStorePicker);
+
+// CREAR PRODUCTO NUEVO (P-42)
+const crearSheet = $('crear'), crearOverlay = $('crear-overlay'), crearNombre = $('crear-nombre');
+let crearCat = null, crearTienda = '', crearConfirmado = false, crearGuardando = false;
+
+// Estilo de nombres (D-33): mayúscula solo al principio. Si se escribió todo en minúsculas
+// o todo en mayúsculas se normaliza; si mezcla («Coca-Cola») se respeta.
+function formatoNombre(t) {
+  t = (t || '').trim().replace(/\s+/g, ' ');
+  if (!t) return t;
+  if (t === t.toLowerCase() || t === t.toUpperCase()) t = t.toLowerCase();
+  return t[0].toUpperCase() + t.slice(1);
+}
+// Parecidos para avisar antes de crear: más permisivo que el buscador.
+// Sin espacios, guiones ni tildes («cacola» frente a «cocacola») y hasta 2 errores en la palabra entera.
+const compacto = t => normaliza(t).replace(/[^a-z0-9ñ]/g, '');
+function distancia(a, b) {
+  let fila = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const nueva = [i];
+    for (let j = 1; j <= b.length; j++)
+      nueva[j] = Math.min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    fila = nueva;
+  }
+  return fila[b.length];
+}
+function parecidosA(nombre) {
+  const c = compacto(nombre), tol = c.length >= 6 ? 2 : c.length >= 4 ? 1 : 0;
+  return [...catalog, ...activeList]
+    .map(p => ({ p, d: distancia(c, compacto(p.nombre)) }))
+    .filter(x => x.d <= tol)
+    .sort((a, b) => a.d - b.d).slice(0, 3).map(x => x.p);
+}
+
+(function buildCrearUI() {
+  $('crear-cats').innerHTML = SECCIONES.map(s =>
+    `<div class="crear-sec">${s.emoji} ${s.label}</div>
+     <div class="pick-grid">${s.cats.map(c => `<button class="pick-small" data-cat="${c}">${c}</button>`).join('')}</div>`).join('');
+  $('crear-tiendas').innerHTML = `<button class="pick-small current" data-tienda="">Sin tienda</button>` +
+    SUPERS.map(t => `<button class="pick-small" data-tienda="${t.nombre}">${t.nombre}</button>`).join('');
+  qa('[data-cat]', $('crear-cats')).forEach(b => b.addEventListener('click', () => {
+    crearCat = b.dataset.cat; crearConfirmado = false;
+    qa('[data-cat]', $('crear-cats')).forEach(x => x.classList.toggle('current', x === b));
+    $('crear-error').textContent = '';
+  }));
+  qa('[data-tienda]', $('crear-tiendas')).forEach(b => b.addEventListener('click', () => {
+    crearTienda = b.dataset.tienda;
+    qa('[data-tienda]', $('crear-tiendas')).forEach(x => x.classList.toggle('current', x === b));
+  }));
+  crearNombre.addEventListener('input', () => {
+    crearConfirmado = false; $('crear-error').textContent = ''; $('crear-parecidos').hidden = true;
+  });
+})();
+
+function openCrear(texto) {
+  crearCat = null; crearTienda = ''; crearConfirmado = false; crearGuardando = false;
+  qa('[data-cat]', $('crear-cats')).forEach(x => x.classList.remove('current'));
+  qa('[data-tienda]', $('crear-tiendas')).forEach(x => x.classList.toggle('current', x.dataset.tienda === ''));
+  $('crear-error').textContent = ''; $('crear-parecidos').hidden = true; $('crear-ok').disabled = false;
+  crearNombre.value = texto || '';
+  crearOverlay.classList.add('open'); crearSheet.classList.add('open');
+  crearNombre.focus(); crearNombre.select();   // lo escrito queda seleccionado: al teclear se sustituye
+}
+function closeCrear() {
+  crearOverlay.classList.remove('open'); crearSheet.classList.remove('open'); crearNombre.blur();
+}
+crearOverlay.addEventListener('click', closeCrear);
+$('crear-cancel').addEventListener('click', closeCrear);
+
+// «Usar» un producto que ya existía en lugar de crear uno nuevo
+function usarExistente(p) {
+  closeCrear();
+  if (activeList.some(x => x.id === p.id)) toast(`${p.nombre} ya está en la lista`);
+  else addToActive(p.id);
+  clearSearch();
+}
+
+$('crear-ok').addEventListener('click', async () => {
+  if (crearGuardando) return;
+  const nombre = formatoNombre(crearNombre.value);
+  const err = $('crear-error');
+  if (nombre.length < 2) { err.textContent = 'Escribe el nombre del producto.'; crearNombre.focus(); return; }
+  if (!crearCat)         { err.textContent = 'Elige una categoría.'; return; }
+
+  // ¿Ya existe algo parecido? Se pregunta una vez; «No, crear» confirma
+  if (!crearConfirmado) {
+    const similares = parecidosA(nombre);
+    if (similares.length) {
+      const box = $('crear-parecidos');
+      box.innerHTML = '¿No será alguno de estos?' +
+        similares.map(p => `<button data-usar="${p.id}">Usar «${escapeHTML(p.nombre)}»</button>`).join('') +
+        `<button class="no" data-crear="1">No, crear «${escapeHTML(nombre)}»</button>`;
+      box.hidden = false;
+      qa('[data-usar]', box).forEach(b => b.addEventListener('click', () =>
+        usarExistente(similares.find(p => p.id === Number(b.dataset.usar)))));
+      qa('[data-crear]', box).forEach(b => b.addEventListener('click', () => {
+        crearConfirmado = true; box.hidden = true; $('crear-ok').click();
+      }));
+      crearNombre.blur();
+      box.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+  }
+
+  crearGuardando = true; $('crear-ok').disabled = true;
+  const fila = { nombre, categoria: crearCat, supermercado: crearTienda || null, estado: 'Falta' };
+  const { data, error } = await db.from('productos').insert(fila).select().single();
+  crearGuardando = false; $('crear-ok').disabled = false;
+  if (error) {
+    err.textContent = error.code === '23505'
+      ? 'Ya existe un producto con ese nombre. Búscalo en la lista.'
+      : 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.';
+    return;
+  }
+  if (!activeList.some(p => p.id === data.id)) activeList.push(data);
+  refreshCounts(); renderActive();
+  closeCrear(); clearSearch();
+  toast(`✓ ${data.nombre} creado y añadido`);
+});
 
 // TOAST
 let toastTimer;

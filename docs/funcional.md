@@ -12,6 +12,7 @@
    - **Al escribir:** busca en todo el catálogo (nombre, categoría o sección) y desmarca el botón pulsado. Da igual escribir con o sin tildes y mayúsculas. Si se escribe con algún error, los productos parecidos salen al final, en un bloque «🔎 Parecidos»: con 4 a 6 letras se admite una letra que falta, sobra o está cambiada («ygur», «yohu» → Yogur…); con 7 o más, dos; con 3 o menos, ninguna.
    - Al tocar un producto se añade a la lista y la hoja sigue abierta para añadir más. Si venía de una búsqueda, el buscador se vacía solo (y el teclado sigue abierto si se estaba escribiendo). La ✕ grande del buscador lo borra de una vez.
    - La hoja ya no tiene filtro por tienda: la tienda se elige después, en la tarjeta o con 🏪.
+   - **Crear producto nuevo:** con 3 letras o más escritas, al final de los resultados aparece «➕ Crear producto nuevo…». Abre una hoja con el nombre (lo escrito, seleccionado para sustituirlo), la **categoría** (obligatoria, agrupada por sección) y la tienda (opcional). Antes de crear, si ya existe algo parecido (sin contar espacios, guiones ni tildes y con hasta 2 letras de diferencia) pregunta «¿No será…?» y permite usar el existente. El nombre se guarda con mayúscula solo al principio (si se escribió todo en minúsculas o mayúsculas). El producto se crea ya en la lista («Falta»).
 4. **Selector de tienda:** hoja inferior con las 3 tiendas principales en grande y, debajo, «Otra tienda» con las secundarias. Se abre al tocar la tienda de una tarjeta y con el botón 🏪.
 5. **Asignar todos (botón 🏪):** abre el selector y asigna la tienda elegida a todos los productos en «Falta» (incluidos los de otras tiendas).
 
@@ -62,7 +63,7 @@ Reglas del catálogo (29/11/2026): un producto = una fila aunque se compre en va
 
 ## Limitaciones conocidas (próximas mejoras)
 
-- No se pueden crear productos nuevos ni editar cantidad o notas desde la app.
+- No se pueden editar ni borrar productos, ni editar cantidad o notas desde la app.
 - No hay historial de compras (solo la última fecha).
 - No se distingue entre productos específicos de una tienda e intercambiables: «Asignar todos» puede mandar a otra tienda un producto que solo se compra en una.
 - Tocar el nombre de una tarjeta cambia Falta ↔ Asignado; es fácil hacerlo sin querer.
