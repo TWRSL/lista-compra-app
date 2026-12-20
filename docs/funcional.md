@@ -9,7 +9,7 @@
 3. **Catálogo (botón +):** hoja inferior con buscador y 6 botones de **sección**: 🥬 Huerta · 🥩 Proteínas · 🥛 Lácteos · 🥫 Despensa · 🥤 Bebidas · 🧴 Droguería. Muestra todos los productos que no están en la lista (sin límite).
    - **Sin botón pulsado:** todo el catálogo, agrupado por sección (un subtítulo por sección).
    - **Con un botón pulsado:** solo esa sección, con un subtítulo por categoría (p. ej. Panadería · Básicos · Snacks y dulces) que se queda fijo arriba al desplazarse, y atajos encima de la lista para saltar a cada categoría. Volver a pulsar el botón lo quita. Al pulsar un botón se borra la búsqueda.
-   - **Al escribir:** busca en todo el catálogo (nombre, categoría o sección) y desmarca el botón pulsado.
+   - **Al escribir:** busca en todo el catálogo (nombre, categoría o sección) y desmarca el botón pulsado. Da igual escribir con o sin tildes y mayúsculas. Si se escribe con algún error, los productos parecidos salen al final, en un bloque «🔎 Parecidos»: con 4 a 6 letras se admite una letra que falta, sobra o está cambiada («ygur», «yohu» → Yogur…); con 7 o más, dos; con 3 o menos, ninguna.
    - Al tocar un producto se añade a la lista y la hoja sigue abierta para añadir más. Si venía de una búsqueda, el buscador se vacía solo (y el teclado sigue abierto si se estaba escribiendo). La ✕ grande del buscador lo borra de una vez.
    - La hoja ya no tiene filtro por tienda: la tienda se elige después, en la tarjeta o con 🏪.
 4. **Selector de tienda:** hoja inferior con las 3 tiendas principales en grande y, debajo, «Otra tienda» con las secundarias. Se abre al tocar la tienda de una tarjeta y con el botón 🏪.

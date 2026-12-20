@@ -944,18 +944,48 @@ async function loadCatalog() {
   renderCatalog();
 }
 
+// BÚSQUEDA TOLERANTE (P-31)
+// Sin mayúsculas ni tildes: «platano» encuentra «Plátanos»
+const normaliza = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const palabras  = t => normaliza(t).split(/[^a-z0-9ñ]+/).filter(Boolean);
+// Errores admitidos según lo escrito: hasta 3 letras ninguno, de 4 a 6 uno, desde 7 dos
+const toleranciaDe = n => n <= 3 ? 0 : n <= 6 ? 1 : 2;
+// Errores (letra que falta, sobra o cambiada) entre lo escrito y el PRINCIPIO de una palabra:
+// «ygur» frente a «yogur» = 1. El resto de la palabra no cuenta («yogu» vale para «yogures»).
+function erroresAlPrincipio(q, w) {
+  let fila = Array.from({ length: w.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= q.length; i++) {
+    const nueva = [i];
+    for (let j = 1; j <= w.length; j++) {
+      nueva[j] = Math.min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (q[i - 1] === w[j - 1] ? 0 : 1));
+    }
+    fila = nueva;
+  }
+  return Math.min(...fila);
+}
+// Textos donde se busca: nombre, categoría y sección
+const textoBusqueda = p => [p.nombre, p.categoria, seccionDe(p).label].join(' ');
+// Exacto: lo escrito aparece tal cual (sin tildes ni mayúsculas)
+const coincideExacto = (p, q) => normaliza(textoBusqueda(p)).includes(normaliza(q));
+// Parecido: cada palabra escrita se parece al principio de alguna palabra del producto
+function coincideParecido(p, q) {
+  const escritas = palabras(q), ws = palabras(textoBusqueda(p));
+  if (!escritas.length || escritas.every(t => toleranciaDe(t.length) === 0)) return false;
+  return escritas.every(t => ws.some(w => erroresAlPrincipio(t, w) <= toleranciaDe(t.length)));
+}
+
 function renderCatalog() {
   const jumpBar = $('jump-bar');
   let list = catalog;
+  let parecidos = [];
   if (sheetQuery) {
-    const q = sheetQuery.toLowerCase();
-    list = list.filter(p => p.nombre.toLowerCase().includes(q)
-      || (p.categoria || '').toLowerCase().includes(q)
-      || seccionDe(p).label.toLowerCase().includes(q));
+    list = catalog.filter(p => coincideExacto(p, sheetQuery));
+    // Los parecidos van detrás, en su propio bloque, para que un error no tape los aciertos
+    parecidos = catalog.filter(p => !list.includes(p) && coincideParecido(p, sheetQuery)).sort(porSeccion);
   } else if (sheetSec) {
     list = list.filter(p => seccionDe(p).key === sheetSec);
   }
-  if (list.length === 0) {
+  if (list.length === 0 && parecidos.length === 0) {
     jumpBar.innerHTML = '';
     sheetList.innerHTML = `<div class="empty" style="padding:40px 20px">
       <div class="empty-icon" style="font-size:36px">🔍</div>
@@ -973,6 +1003,7 @@ function renderCatalog() {
     if (!grupos.length || grupos[grupos.length - 1].nombre !== g) grupos.push({ nombre: g, items: [] });
     grupos[grupos.length - 1].items.push(p);
   });
+  if (parecidos.length) grupos.push({ nombre: '🔎 Parecidos', items: parecidos });
 
   // Atajos: solo con una sección pulsada y si tiene más de una subsección
   jumpBar.innerHTML = (sheetSec && !sheetQuery && grupos.length > 1)
