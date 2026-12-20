@@ -21,11 +21,12 @@ Todos los productos viven en una sola tabla (`productos`). La lista activa y el 
 
 | Estado | Dónde se ve | Cómo se llega |
 |---|---|---|
-| **Hay** | Catálogo | Estado normal. Al marcar ✓ (comprado), el producto vuelve aquí y se guarda la fecha en `comprado_en` |
+| **Hay** | Catálogo | Estado normal. Al marcar ✓ (comprado), el producto vuelve aquí y se guarda la fecha en `comprado_en`; con «Quitar» vuelve sin guardar fecha |
 | **Falta** | Lista activa | Al tocarlo en el catálogo |
 | **Asignado** | Lista activa | Al tocar la tarjeta (alterna Falta ↔ Asignado) o con 🏪 |
 
 - **Tienda:** cada tarjeta muestra un botón con la tienda («Mercadona ▾») o, si no tiene, «Elegir tienda ▾» destacado en ámbar. Al tocarlo se abre el selector; se guarda el nombre real de la tienda (p. ej. «DIA»). La pantalla cambia al momento y, si falla la conexión, vuelve a como estaba.
+- **Quitar:** enlace «Quitar» en la línea de la tienda de cada tarjeta. Saca el producto de la lista **sin** contarlo como comprado (vuelve a «Hay» y no toca `comprado_en`). Durante 5 s el aviso ofrece **Deshacer**.
 - **Comprado (✓):** se guarda al momento. Durante 5 s el aviso ofrece **Deshacer**, que devuelve el producto a la lista con su estado y su fecha de compra anteriores.
 - **Volver a la app:** al volver desde segundo plano, la lista se refresca sola y se reconecta el tiempo real.
 

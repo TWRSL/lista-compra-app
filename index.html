@@ -207,6 +207,14 @@
     .super-btn.no-store { background: #FEF3C7; border-color: #F59E0B; color: #92400E; }
     .super-btn.no-store .caret { color: #92400E; }
     .super-btn .caret { font-size: 9px; color: var(--text-2); }
+    /* P-38: «Quitar» = sacar de la lista sin comprar. En texto y lejos del ✓ para no confundirlos */
+    .quitar-btn {
+      margin-left: auto; min-height: 30px; padding: 4px 8px;
+      background: transparent; border: none; border-radius: 8px;
+      font-family: inherit; font-size: 12px; font-weight: 600; color: #B91C1C;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .quitar-btn:active { background: #FEE2E2; }
     .qty-chip {
       background: #F1F5F9; border-radius: 5px;
       padding: 1px 5px; font-size: 10px; font-weight: 600; color: var(--text-2);
@@ -740,6 +748,7 @@ function cardHTML(p) {
             <span class="super-dot"></span>${escapeHTML(p.supermercado || 'Elegir tienda')}<span class="caret">▾</span>
           </button>${p.categoria ? ' · ' + escapeHTML(p.categoria) : ''}
           ${qty}
+          <button class="quitar-btn" data-action="quitar" data-id="${p.id}">Quitar</button>
         </div>
         ${note}
       </div>
@@ -774,6 +783,7 @@ async function handleCard(e) {
     toast(`${prod.nombre}: ${next}`);
   }
   if (action === 'comprado') await buyProduct(id, prod);
+  if (action === 'quitar')   await buyProduct(id, prod, { quitar: true });
 }
 
 async function setEstado(id, estado) {
@@ -783,11 +793,15 @@ async function setEstado(id, estado) {
   if (idx !== -1) { activeList[idx].estado = estado; refreshCounts(); renderActive(); }
 }
 
-// MARCAR COMPRADO (✓) con «Deshacer»
+// MARCAR COMPRADO (✓) o QUITAR (P-38), con «Deshacer»
 // Se guarda al momento (la familia lo ve en tiempo real) y durante 5 s el aviso
 // ofrece «Deshacer», que devuelve el producto a como estaba (estado y fecha de compra).
-async function buyProduct(id, prod) {
-  const antes = { estado: prod.estado, comprado_en: prod.comprado_en ?? null };
+// Quitar (D-16): vuelve al catálogo («Hay») SIN guardar fecha de compra.
+async function buyProduct(id, prod, { quitar = false } = {}) {
+  const antes = quitar ? { estado: prod.estado }
+                       : { estado: prod.estado, comprado_en: prod.comprado_en ?? null };
+  const cambio = quitar ? { estado: 'Hay' }
+                        : { estado: 'Hay', comprado_en: new Date().toISOString() };
   let deshecho = false;
 
   const card = qs(`.product-card[data-id="${id}"]`, appContent);
@@ -801,10 +815,10 @@ async function buyProduct(id, prod) {
 
   const guardando = (async () => db
     .from('productos')
-    .update({ estado: 'Hay', comprado_en: new Date().toISOString() })
+    .update(cambio)
     .eq('id', id))();
 
-  toast(`✓ ${prod.nombre} comprado`, {
+  toast(quitar ? `${prod.nombre} quitado de la lista` : `✓ ${prod.nombre} comprado`, {
     label: 'Deshacer',
     onClick: () => { deshecho = true; undoBuy(prod, antes, guardando); },
   });
