@@ -24,7 +24,7 @@ Todos los productos viven en una sola tabla (`productos`). La lista activa y el 
 |---|---|---|
 | **Hay** | Catálogo | Estado normal. Al marcar ✓ (comprado), el producto vuelve aquí y se guarda la fecha en `comprado_en`; con «Quitar» vuelve sin guardar fecha |
 | **Falta** | Lista activa | Al tocarlo en el catálogo |
-| **Asignado** | Lista activa | Al tocar la tarjeta (alterna Falta ↔ Asignado) o con 🏪 |
+| **Asignado** | Lista activa | Al tocar la etiqueta de estado de la tarjeta (⚠️ Falta / 🟡 Asig., alterna Falta ↔ Asignado) o con 🏪. Tocar el nombre no hace nada |
 
 - **Tienda:** cada tarjeta muestra un botón con la tienda («Mercadona ▾») o, si no tiene, «Elegir tienda ▾» destacado en ámbar. Al tocarlo se abre el selector; se guarda el nombre real de la tienda (p. ej. «DIA»). La pantalla cambia al momento y, si falla la conexión, vuelve a como estaba.
 - **Quitar:** enlace «Quitar» en la línea de la tienda de cada tarjeta. Saca el producto de la lista **sin** contarlo como comprado (vuelve a «Hay» y no toca `comprado_en`). Durante 5 s el aviso ofrece **Deshacer**.
@@ -66,4 +66,3 @@ Reglas del catálogo (29/11/2026): un producto = una fila aunque se compre en va
 - No se pueden editar ni borrar productos, ni editar cantidad o notas desde la app.
 - No hay historial de compras (solo la última fecha).
 - No se distingue entre productos específicos de una tienda e intercambiables: «Asignar todos» puede mandar a otra tienda un producto que solo se compra en una.
-- Tocar el nombre de una tarjeta cambia Falta ↔ Asignado; es fácil hacerlo sin querer.

@@ -174,11 +174,11 @@
     }
     .product-card.has-super { border-left: 3px solid var(--sc); }
 
+    /* Auditoría 4.1: tocar el nombre ya no hace nada (antes cambiaba el estado sin querer) */
     .card-body {
-      flex: 1; padding: 12px 10px; cursor: pointer; min-width: 0;
+      flex: 1; padding: 12px 10px; min-width: 0;
       -webkit-tap-highlight-color: transparent;
     }
-    .card-body:active { background: #F8FAFC; }
     .card-name {
       font-size: 14px; font-weight: 600; color: var(--text-1);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -789,7 +789,7 @@ function cardHTML(p) {
   return `
     <div class="product-card${s ? ' has-super' : ''}" data-id="${p.id}"
          data-super="${escapeHTML(p.supermercado)}" ${s ? `style="--sc:${s.color}"` : ''}>
-      <div class="card-body" data-action="toggle" data-id="${p.id}">
+      <div class="card-body">
         <div class="card-name">${escapeHTML(p.nombre)}</div>
         <div class="card-meta">
           <button class="super-btn${p.supermercado ? '' : ' no-store'}" data-action="change-super" data-id="${p.id}">
